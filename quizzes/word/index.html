@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>荣格字词联想测验 · 语音版</title>
+<meta name="description" content="看到一个词，说出你脑中第一个出现的词。用声音测反应时间，找到让你迟疑的词。">
+<style>
+  :root{--bg:#f4f2f8;--card:#fff;--ink:#2a2638;--muted:#7a7590;--line:#e6e2ef;--accent:#5b4a9e;--soft:#ece8f7;--warm:#c0703f;--warm-soft:#f9ede4}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:18px;line-height:1.65}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 20px 60px}
+  h1{font-size:30px;margin:22px 0 6px;letter-spacing:1px}
+  h2{font-size:23px;margin:4px 0 12px}
+  h3{font-size:19px;margin:0 0 6px}
+  p{margin:0 0 12px}
+  .muted{color:var(--muted)} .small{font-size:15px}
+  .card{background:var(--card);border-radius:20px;padding:18px 20px;margin:14px 0;border:1px solid var(--line)}
+  .btn{display:block;width:100%;border:none;border-radius:16px;background:var(--accent);color:#fff;font-size:20px;font-weight:600;padding:16px;margin-top:14px;cursor:pointer;font-family:inherit}
+  .btn.ghost{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+  .btn:disabled{opacity:.4}
+  .opts{display:grid;gap:10px;margin-top:10px;grid-template-columns:1fr 1fr 1fr}
+  .opt{border:2px solid var(--line);background:#fff;border-radius:14px;padding:14px 6px;font-size:18px;font-family:inherit;color:var(--ink);cursor:pointer}
+  .stage{min-height:62vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+  .stim{font-size:64px;font-weight:700;letter-spacing:6px;min-height:96px}
+  .meter{width:100%;height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin:12px 0}
+  .meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .05s}
+  .dot{width:16px;height:16px;border-radius:50%;background:#ccc;display:inline-block;vertical-align:middle;margin-right:6px}
+  .dot.on{background:#e0524a;box-shadow:0 0 0 6px rgba(224,82,74,.2)}
+  .top{display:flex;justify-content:space-between;color:var(--muted);font-size:15px}
+  .prog{height:6px;border-radius:3px;background:var(--line);margin:8px 0 0;overflow:hidden}
+  .prog i{display:block;height:100%;background:var(--accent)}
+  .row{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 4px}
+  .track{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+  .track i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+  .wlist{width:100%;border-collapse:collapse;font-size:16px}
+  .wlist td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .tag{display:inline-block;font-size:12px;border-radius:10px;padding:1px 8px;margin:2px 2px 0 0;background:var(--warm-soft);color:var(--warm)}
+  .play{border:none;background:var(--soft);color:var(--accent);border-radius:16px;padding:4px 10px;font-size:14px;cursor:pointer;font-family:inherit}
+  .bar{display:inline-block;height:8px;border-radius:4px;background:#b9aee0;vertical-align:middle}
+  .bar.hi{background:var(--warm)}
+  .hl{background:var(--warm-soft);border-color:#efd3c0}
+  .foot{font-size:13px;color:var(--muted);text-align:center;margin-top:24px;line-height:1.7}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+/* ================= 词表（荣格 1910 年联想实验词表的中文改编） ================= */
+// t: N 中性  J 家庭  L 亲密关系  S 自我评价  F 失去与恐惧  M 金钱与成就
+const WORDS=[["头","N"],["绿色","N"],["死亡","F"],["水","N"],["付钱","M"],["窗户","N"],["骄傲","S"],["唱歌","N"],["妈妈","J"],["船","N"],
+["结婚","L"],["冷","N"],["生病","F"],["面包","N"],["不公平","S"],["树","N"],["有钱","M"],["家","J"],["山","N"],["分开","L"],
+["罪","S"],["手指","N"],["害怕","F"],["爸爸","J"],["蓝色","N"],["亲爱的","L"],["愚蠢","S"],["门","N"],["成功","M"],["吵架","J"],
+["灯","N"],["亲吻","L"],["撒谎","S"],["鸟","N"],["变老","F"],["孩子","J"],["书","N"],["钱","M"],["嘲笑","S"],["桌子","N"],
+["新娘","L"],["摔倒","F"],["兄弟姐妹","J"],["花","N"],["失败","M"],["嫉妒","L"],["看不起","S"],["打","J"],["孤独","L"],["失去","F"]];
+const PRACTICE=["苹果","走路","白色"];
+const THEMES={J:["家庭","和父母、兄弟姐妹、家有关的词"],L:["亲密关系","和爱、婚姻、分离有关的词"],S:["自我评价","和对错、被评价、自尊有关的词"],F:["失去与恐惧","和死亡、生病、变老、失去有关的词"],M:["金钱与成就","和钱、成功、失败有关的词"]};
+const THEME_TEXT={
+ J:"和家有关的词让你停得更久。荣格认为，最早、最深的情结往往和父母、家庭有关：未被满足的期待、说不出口的话，都会留在这里。这不代表你的家庭“有问题”，只是这里有你还在消化的东西。",
+ L:"和爱、婚姻、分离有关的词让你停得更久。也许这里有一段还没完全放下的关系，或者你对亲密既渴望又警惕。荣格说，情结不是缺点，而是心里还亮着的灯：你在乎，所以会迟疑。",
+ S:"和对错、被评价有关的词让你停得更久。你可能对自己要求很高，或者很在意别人怎么看你。荣格认为，那些我们不愿承认的部分会成为“阴影”，越回避，越会在不经意时跳出来。",
+ F:"和死亡、生病、失去有关的词让你停得更久。这很常见，也许你经历过失去，或者心里有一份对无常的担心。看见它，本身就是在照顾自己。",
+ M:"和钱、成功、失败有关的词让你停得更久。这里可能连着你的安全感和价值感：“我够不够好”“我能不能撑住”。这是很多人都有的结，不必为此羞愧。"};
+
+/* ================= 工具 ================= */
+const $app=document.getElementById("app");
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const now=()=>performance.now();
+const median=a=>{const b=a.slice().sort((x,y)=>x-y),n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):0};
+const sec=ms=>(ms/1000).toFixed(2)+" 秒";
+const KEY="wordassoc-result-v1";
+// IndexedDB 保存录音，方便之后回听
+const DB={db:null,open(){return new Promise(res=>{try{const r=indexedDB.open("wordassoc",1);r.onupgradeneeded=()=>r.result.createObjectStore("clips");r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})},
+ put(k,v){return new Promise(res=>{if(!this.db)return res();try{const t=this.db.transaction("clips","readwrite");t.objectStore("clips").put(v,k);t.oncomplete=res;t.onerror=res}catch(e){res()}})},
+ get(k){return new Promise(res=>{if(!this.db)return res(null);try{const q=this.db.transaction("clips").objectStore("clips").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}})},
+ clear(){return new Promise(res=>{if(!this.db)return res();try{const t=this.db.transaction("clips","readwrite");t.objectStore("clips").clear();t.oncomplete=res}catch(e){res()}})}};
+
+/* ================= 麦克风与声音检测 ================= */
+const MIC={stream:null,ctx:null,an:null,buf:null,floor:0.004,th:0.02,
+  async init(){
+    this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    const AC=window.AudioContext||window.webkitAudioContext; this.ctx=new AC();
+    const src=this.ctx.createMediaStreamSource(this.stream); this.an=this.ctx.createAnalyser(); this.an.fftSize=1024; src.connect(this.an);
+    this.buf=new Float32Array(this.an.fftSize);
+  },
+  level(){ if(this.ctx.state==="suspended")this.ctx.resume(); this.an.getFloatTimeDomainData(this.buf); let s=0; for(const v of this.buf)s+=v*v; return Math.sqrt(s/this.buf.length); },
+  recorder(){ try{ return new MediaRecorder(this.stream); }catch(e){ return null; } }
+};
+// 等待说话：返回 {onset, end}（相对 t0 的毫秒），没说话返回 null
+function listen(t0,{maxWait=10000,maxSpeak=4000,silence=750,onLevel}={}){
+  return new Promise(res=>{
+    let onset=null,above=0,lastLoud=0,done=false;
+    const iv=setInterval(()=>{
+      const t=now(), l=MIC.level(); onLevel&&onLevel(l);
+      if(onset===null){
+        if(l>MIC.th){ if(++above>=3){ onset=t-20-t0; lastLoud=t; } } else above=0;
+        if(t-t0>maxWait) fin(null);
+      } else {
+        if(l>MIC.th*0.6) lastLoud=t;
+        if(t-lastLoud>silence || t-t0-onset>maxSpeak) fin({onset,end:lastLoud-t0});
+      }
+    },10);
+    function fin(v){ if(done)return; done=true; clearInterval(iv); res(v); }
+    listen.cancel=()=>fin(undefined);
+  });
+}
+// 文字识别（只在电脑上的 Chrome / Edge 尝试；失败就不用）
+const ASR={ok:!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)&&!!(window.SpeechRecognition||window.webkitSpeechRecognition),
+  start(){ if(!this.ok)return null; try{ const R=new (window.SpeechRecognition||window.webkitSpeechRecognition)(); R.lang="zh-CN"; R.interimResults=false; R.maxAlternatives=1;
+    const box={text:""}; R.onresult=e=>{box.text=[...e.results].map(r=>r[0].transcript).join("")}; R.onerror=e=>{if(["network","not-allowed","service-not-allowed","audio-capture"].includes(e.error))ASR.ok=false}; R.start(); box.stop=()=>{try{R.stop()}catch(e){}}; return box; }catch(e){ this.ok=false; return null; } }};
+
+/* ================= 页面 ================= */
+let RES=null; // 当前结果
+function home(){
+  const last=(()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}})();
+  $app.innerHTML=`<h1>荣格字词联想测验</h1><p class="muted">语音版 · 约 10 分钟</p>
+  <div class="card"><p>屏幕上会一个一个出现 50 个词。看到词以后，<b>马上说出你脑中第一个冒出来的词</b>，不用想对不对。</p>
+  <p>手机会用声音测出你从看到词到开口用了多久。荣格发现：让人<b>停顿、卡住、事后记不起自己说了什么</b>的词，往往连着心里的“情结”。</p>
+  <p class="small muted">全部做完后，会再过一遍这些词，看你还记不记得自己刚才的回答。</p></div>
+  <div class="card small"><b>开始前</b><br>· 找一个安静、没人打扰的地方<br>· 允许网页使用麦克风；录音只保存在你的手机上，不会上传<br>· 建议戴耳机，第二轮回听录音更清楚<br>· 只说<b>一个词</b>，说完就停</div>
+  <button class="btn" id="go">开始</button>
+  ${last?`<button class="btn ghost" id="last">查看上次结果（${last.date}）</button>`:""}
+  <p class="foot">本测验基于荣格的字词联想实验，用于自我探索，不是心理诊断。</p>`;
+  $app.querySelector("#go").onclick=micSetup;
+  if(last) $app.querySelector("#last").onclick=()=>{RES=last;result()};
+}
+
+async function micSetup(){
+  $app.innerHTML=`<h2>测试麦克风</h2><p>请允许使用麦克风。</p>`;
+  try{ if(!MIC.stream) await MIC.init(); }catch(e){
+    $app.innerHTML=`<h2>没法使用麦克风</h2><p>请在浏览器里允许麦克风，然后刷新页面再试。</p><p class="small muted">如果在微信里打不开，可以点右上角“…”，选择“在浏览器打开”。</p><button class="btn" onclick="location.reload()">刷新</button>`; return; }
+  await DB.open();
+  $app.innerHTML=`<h2>测试麦克风</h2><p>先<b>安静 2 秒</b>，测一下周围的声音……</p><div class="meter"><i id="m"></i></div><p id="msg" class="muted small"></p>`;
+  const m=$app.querySelector("#m"), msg=$app.querySelector("#msg");
+  const lv=[]; const t0=now();
+  await new Promise(res=>{const iv=setInterval(()=>{const l=MIC.level();lv.push(l);m.style.width=Math.min(100,l*800)+"%";if(now()-t0>2000){clearInterval(iv);res()}},20)});
+  lv.sort((a,b)=>a-b); MIC.floor=lv[Math.floor(lv.length*0.9)]||0.003; MIC.th=Math.max(MIC.floor*3.5,0.012);
+  let ok=false;
+  while(!ok){
+    $app.querySelector("h2").nextElementSibling.innerHTML=`现在请用平常的音量说<b>“你好”</b>。`;
+    const r=await listen(now(),{maxWait:8000,onLevel:l=>m.style.width=Math.min(100,l*800)+"%"});
+    if(r){ ok=true; } else { msg.textContent="没有听到声音。请靠近一点，或者说大声一些。"; MIC.th=Math.max(MIC.floor*2.2,0.008); }
+  }
+  msg.textContent="";
+  $app.innerHTML=`<h2>麦克风没问题 ✓</h2><div class="card"><p>先做 3 个练习词熟悉一下，不计分。</p><p>记住：<b>看到词 → 马上说一个词</b>。说完会自动进入下一个。</p></div><button class="btn" id="go">开始练习</button>`;
+  $app.querySelector("#go").onclick=()=>run(PRACTICE.map(w=>[w,"P"]),true);
+}
+
+async function run(list,practice){
+  const out=[];
+  for(let i=0;i<list.length;i++){
+    const [w,t]=list[i];
+    $app.innerHTML=`<div class="top"><span>${practice?"练习":"第一轮"}</span><span>${i+1} / ${list.length}</span></div><div class="prog"><i style="width:${i/list.length*100}%"></i></div>
+    <div class="stage"><div class="stim" id="s">+</div><p class="muted small" id="hint">看着中间</p><p><span class="dot" id="dot"></span><span class="small muted" id="st"></span></p></div>
+    <button class="btn ghost" id="skip" style="visibility:hidden">想不出来，跳过</button>`;
+    await sleep(900);
+    const S=$app.querySelector("#s"), dot=$app.querySelector("#dot"), st=$app.querySelector("#st");
+    const rec=practice?null:MIC.recorder(); const chunks=[];
+    if(rec){ rec.ondataavailable=e=>e.data.size&&chunks.push(e.data); try{rec.start()}catch(e){} }
+    S.textContent=w; $app.querySelector("#hint").textContent=""; 
+    await new Promise(r=>requestAnimationFrame(()=>r()));
+    const t0=now(); const asr=practice?null:ASR.start();
+    const skip=$app.querySelector("#skip"); const sk=setTimeout(()=>skip.style.visibility="visible",4000);
+    skip.onclick=()=>listen.cancel&&listen.cancel();
+    const r=await listen(t0,{maxWait:12000,onLevel:l=>dot.classList.toggle("on",l>MIC.th)});
+    clearTimeout(sk); st.textContent=r?"好的":"";
+    await sleep(250);
+    let blob=null;
+    if(rec&&rec.state!=="inactive"){ await new Promise(res=>{rec.onstop=res;rec.stop()}); blob=chunks.length?new Blob(chunks,{type:rec.mimeType||"audio/webm"}):null; }
+    if(asr){ asr.stop(); await sleep(300); }
+    out.push({w,t,rt:r?Math.round(r.onset):null,dur:r?Math.round(r.end-r.onset):0,text:asr?asr.text:"",blob});
+    await sleep(500);
+  }
+  if(practice){
+    const slow=out.filter(x=>x.rt===null).length;
+    $app.innerHTML=`<h2>练习完成</h2><div class="card"><p>${slow?"有的词没有听到你的声音，正式开始时请说得清楚、大声一点。":"做得很好。"}</p><p>正式测验有 <b>50 个词</b>，大约 4 分钟。中间不要停下来，也不要故意说得慢或快，自然就好。</p></div><button class="btn" id="go">开始正式测验</button>`;
+    $app.querySelector("#go").onclick=()=>run(WORDS,false);
+    return;
+  }
+  await DB.clear();
+  for(let i=0;i<out.length;i++){ if(out[i].blob) await DB.put("c"+i,out[i].blob); out[i].hasClip=!!out[i].blob; delete out[i].blob; }
+  RES={date:new Date().toLocaleDateString("zh-CN"),items:out};
+  $app.innerHTML=`<h2>第一轮完成 ✓</h2><div class="card"><p>接下来是第二轮：每个词会再出现一次。</p><p>请<b>说出你刚才对这个词的回答</b>。说完后会播放你刚才的录音，你点一下：<b>一样</b>、<b>不一样</b>，还是<b>想不起来</b>。</p><p class="small muted">这一轮看的是记忆，不看速度。</p></div><button class="btn" id="go">开始第二轮</button>`;
+  $app.querySelector("#go").onclick=repro;
+}
+
+async function repro(){
+  const it=RES.items;
+  for(let i=0;i<it.length;i++){
+    const x=it[i];
+    $app.innerHTML=`<div class="top"><span>第二轮 · 回忆</span><span>${i+1} / ${it.length}</span></div><div class="prog"><i style="width:${i/it.length*100}%"></i></div>
+    <div class="stage" style="min-height:44vh"><div class="stim">${x.w}</div><p class="muted" id="hint">你刚才说的是什么？请说出来</p><p><span class="dot" id="dot"></span></p></div>
+    <div id="act"><button class="btn ghost" id="forgot">想不起来</button></div>`;
+    const dot=$app.querySelector("#dot");
+    let forgot=false;
+    $app.querySelector("#forgot").onclick=()=>{forgot=true;listen.cancel&&listen.cancel()};
+    if(x.rt===null){ x.rep="none"; continue; }
+    const r=await listen(now(),{maxWait:15000,onLevel:l=>dot.classList.toggle("on",l>MIC.th)});
+    if(forgot||!r){ x.rep="forgot"; continue; }
+    const act=$app.querySelector("#act"); $app.querySelector("#hint").textContent="听一下你第一轮的回答：";
+    act.innerHTML=`${x.text?`<p style="text-align:center">识别到：<b>${x.text}</b></p>`:""}<button class="btn ghost" id="again">🔊 再听一次</button><div class="opts"><button class="opt" data-v="same">一样</button><button class="opt" data-v="diff">不一样</button><button class="opt" data-v="forgot">不确定</button></div>`;
+    const playIt=()=>play(i); if(x.hasClip) playIt(); else $app.querySelector("#again").classList.add("hidden");
+    $app.querySelector("#again").onclick=playIt;
+    x.rep=await new Promise(res=>act.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>res(b.dataset.v)));
+    stopPlay(); await sleep(200);
+  }
+  analyse(); localStorage.setItem(KEY,JSON.stringify(RES)); result();
+}
+
+let AUD=null;
+async function play(i){ stopPlay(); const b=await DB.get("c"+i); if(!b)return; AUD=new Audio(URL.createObjectURL(b)); AUD.play().catch(()=>{}); }
+function stopPlay(){ if(AUD){AUD.pause();AUD=null} }
+
+/* ================= 荣格情结指标 ================= */
+function analyse(){
+  const it=RES.items, valid=it.filter(x=>x.rt!==null).map(x=>x.rt), med=median(valid);
+  const neutral=median(it.filter(x=>x.t==="N"&&x.rt!==null).map(x=>x.rt))||med;
+  it.forEach((x,i)=>{
+    const f=[];
+    if(x.rt===null) f.push("没有反应");
+    else if(x.rt>med*1.5) f.push("反应变慢");
+    if(x.rep==="diff") f.push("记不一致"); else if(x.rep==="forgot") f.push("想不起来");
+    if(x.dur>2500) f.push("说了很久");
+    const p=it[i-1];
+    if(p&&p.flags&&p.flags.some(z=>z!=="余波")&&x.rt!==null&&x.rt>med*1.25&&!f.includes("反应变慢")) f.push("余波");
+    x.flags=f;
+  });
+  const th={}; Object.keys(THEMES).forEach(k=>{const a=it.filter(x=>x.t===k);const rts=a.filter(x=>x.rt!==null).map(x=>x.rt);
+    th[k]={rt:median(rts),ratio:(median(rts)||med)/(neutral||1),score:a.reduce((s,x)=>s+x.flags.length,0)/a.length,n:a.length}});
+  RES.med=med; RES.neutral=neutral; RES.themes=th;
+}
+
+function result(){
+  const it=RES.items, th=RES.themes;
+  const order=Object.keys(th).sort((a,b)=>(th[b].score+th[b].ratio-1)-(th[a].score+th[a].ratio-1));
+  const top=order[0], idx=k=>th[k].score+Math.max(0,th[k].ratio-1);
+  const maxIdx=Math.max(...order.map(idx),0.5);
+  const complexes=it.map((x,i)=>({...x,i})).filter(x=>x.flags.length>=2).sort((a,b)=>b.flags.length-a.flags.length||(b.rt||99999)-(a.rt||99999));
+  const strong=idx(top)>=0.6;
+  const maxRt=Math.max(...it.map(x=>x.rt||0),1);
+  $app.innerHTML=`<h1>你的联想结果</h1><p class="muted small">${RES.date}</p>
+  <div class="card"><div class="row"><span>你的平均反应时间</span><b>${sec(RES.med)}</b></div><p class="small muted" style="margin-top:6px">一般人大多在 1–2.5 秒之间。下面的分析都和<b>你自己的平均</b>比较，不和别人比。</p></div>
+  <div class="card ${strong?"hl":""}"><h3>${strong?`最让你迟疑的领域：${THEMES[top][0]}`:"各个领域都比较平稳"}</h3><p>${strong?THEME_TEXT[top]:"没有哪一类词明显让你卡住。可能你今天状态很放松，也可能你的情结藏在别的地方。隔一段时间再做一次，对比会更有意思。"}</p></div>
+  <div class="card"><b>五个领域的“停顿指数”</b><p class="small muted">综合了反应速度和回忆是否一致。越长，代表这一类词越容易让你停下来。</p>
+  ${order.map(k=>`<div class="row"><span>${THEMES[k][0]}</span><span class="small muted">${(()=>{const d=Math.round((th[k].ratio-1)*100);return d>=5?`比中性词慢 ${d}%`:d<=-5?`比中性词快 ${-d}%`:"和中性词差不多"})()}</span></div><div class="track"><i style="width:${Math.max(4,idx(k)/maxIdx*100)}%;${k===top&&strong?"background:var(--warm)":""}"></i></div>`).join("")}</div>
+  <div class="card"><b>可能连着情结的词</b><p class="small muted">出现了两个以上信号的词。点 ▶ 可以听你当时的回答。</p>
+  ${complexes.length?`<table class="wlist">${complexes.slice(0,10).map(x=>`<tr><td style="width:30%"><b>${x.w}</b>${x.text?`<br><span class="small muted">→ ${x.text}</span>`:""}</td><td>${x.flags.map(f=>`<span class="tag">${f}</span>`).join("")}<br><span class="small muted">${x.rt===null?"":sec(x.rt)}</span></td><td style="width:60px;text-align:right">${x.hasClip?`<button class="play" data-p="${x.i}">▶</button>`:""}</td></tr>`).join("")}</table>`:`<p>没有特别突出的词。</p>`}</div>
+  <div class="card"><b>全部 50 个词</b><p class="small muted">橙色是比你平均慢 1.5 倍以上的词。</p><table class="wlist">${it.map((x,i)=>`<tr><td style="width:28%">${x.w}</td><td>${x.rt===null?`<span class="tag">没有反应</span>`:`<span class="bar ${x.rt>RES.med*1.5?"hi":""}" style="width:${Math.round(x.rt/maxRt*120)}px"></span> <span class="small muted">${(x.rt/1000).toFixed(1)}s</span>`}${x.rep==="diff"||x.rep==="forgot"?` <span class="tag">${x.rep==="diff"?"不一致":"忘了"}</span>`:""}</td><td style="width:50px;text-align:right">${x.hasClip?`<button class="play" data-p="${i}">▶</button>`:""}</td></tr>`).join("")}</table></div>
+  <div class="card"><b>荣格怎么看这些信号？</b><p class="small" style="margin-top:6px">荣格在 1904 年前后做了大量字词联想实验。他发现，当一个词碰到心里带着强烈情绪的“情结”时，人会不自觉地慢下来、说不出话、给出奇怪的回答，或者事后完全想不起自己说了什么。</p><p class="small">这些信号本身没有好坏。它们只是在说：<b>这里有你在乎、还没完全消化的东西</b>。可以挑一两个词，问问自己：看到它的时候，心里闪过了什么画面或人？</p></div>
+  <button class="btn ghost" id="again">重新测一次</button><button class="btn" onclick="home()">回首页</button>
+  <p class="foot">本测验用于自我探索，不是心理诊断。反应快慢也会受到疲劳、环境噪音、对词语熟悉程度等影响。<br>如果某些词让你持续感到痛苦，可以找信任的朋友或心理咨询师聊一聊。</p>`;
+  $app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>play(+b.dataset.p));
+  $app.querySelector("#again").onclick=micSetup;
+  window.scrollTo(0,0);
+}
+
+home();
+</script>
+</body>
+</html>
