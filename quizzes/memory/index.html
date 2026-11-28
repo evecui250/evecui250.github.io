@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>每日记忆小测</title>
+<meta name="description" content="每天 10 分钟，记录记忆和思维的变化。">
+<style>
+  :root{--bg:#f3f6f5;--card:#fff;--ink:#23302c;--muted:#6f7c78;--line:#dfe7e4;--accent:#3f7f73;--accent-soft:#e1efeb;--warn:#b5683d;--warn-soft:#f8ece4}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:20px;line-height:1.6}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 20px 60px}
+  h1{font-size:34px;margin:24px 0 6px;letter-spacing:2px}
+  h2{font-size:26px;margin:4px 0 14px}
+  p{margin:0 0 12px}
+  .muted{color:var(--muted)} .small{font-size:16px}
+  .card{background:var(--card);border-radius:20px;padding:20px 22px;margin:14px 0;border:1px solid var(--line)}
+  .btn{display:block;width:100%;border:none;border-radius:16px;background:var(--accent);color:#fff;font-size:22px;font-weight:600;padding:17px;margin-top:14px;cursor:pointer;font-family:inherit}
+  .btn.ghost{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+  .btn:disabled{opacity:.4}
+  .opts{display:grid;gap:10px;margin-top:10px}
+  .opts.two{grid-template-columns:1fr 1fr}
+  .opts.three{grid-template-columns:1fr 1fr 1fr}
+  .opt{border:2px solid var(--line);background:#fff;border-radius:14px;padding:14px 10px;font-size:21px;font-family:inherit;color:var(--ink);cursor:pointer;text-align:center}
+  .opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+  input.txt{width:100%;font-size:24px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);font-family:inherit;margin-top:8px}
+  input.txt:focus{outline:none;border-color:var(--accent)}
+  .top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:16px}
+  .prog{height:8px;border-radius:4px;background:var(--line);margin:10px 0 18px;overflow:hidden}
+  .prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .say{border:none;background:var(--accent-soft);color:var(--accent);border-radius:20px;padding:4px 12px;font-size:16px;font-family:inherit;cursor:pointer}
+  .big{font-size:60px;text-align:center;letter-spacing:10px;font-weight:700;margin:30px 0;min-height:90px}
+  .word{font-size:44px;text-align:center;font-weight:700;margin:28px 0;letter-spacing:6px;min-height:70px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .emoji{font-size:110px;text-align:center;line-height:1.2;margin:10px 0}
+  svg{touch-action:none;user-select:none;-webkit-user-select:none}
+  .hidden{display:none!important}
+  .row{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 4px}
+  .track{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+  .track i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+  .alert{background:var(--warn-soft);border-color:#ecd0bd}
+  .alert h3{color:var(--warn);margin:0 0 6px;font-size:20px}
+  .score{font-size:72px;font-weight:700;color:var(--accent);text-align:center;line-height:1.1;margin:10px 0}
+  .score small{font-size:26px;color:var(--muted);font-weight:400}
+  table{width:100%;border-collapse:collapse;font-size:17px}
+  td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+  .foot{font-size:14px;color:var(--muted);text-align:center;margin-top:26px;line-height:1.7}
+  .timer{font-size:18px;color:var(--warn);text-align:right}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chips span{background:var(--accent-soft);color:var(--accent);border-radius:20px;padding:4px 12px;font-size:18px}
+  @media print{.btn,.say,.noprint{display:none!important} body{background:#fff} .card{border:1px solid #ccc}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/* ============ 数据与工具 ============ */
+const $app = document.getElementById("app");
+const KEY_SET="memcheck-settings-v1", KEY_HIS="memcheck-history-v1";
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const todayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const dayNum=(d=new Date())=>Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(2026,0,1))/864e5);
+function rng(seed){return()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}}
+function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const norm=s=>String(s||"").replace(/[\s，,。.、；;！!？?"“”'‘’]/g,"").trim();
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="zh-CN";u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+const sayBtn=t=>`<button class="say" onclick="speak(${JSON.stringify(t).replace(/"/g,"&quot;")})">🔊 朗读</button>`;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ============ 题库（7 套，轮换） ============ */
+const WORDS=[ // 身体部位、材料、建筑、植物、颜色
+  ["手掌","丝绸","寺庙","玫瑰","蓝色"],["膝盖","羊毛","学校","菊花","绿色"],["耳朵","棉布","大桥","松树","黄色"],
+  ["肩膀","皮革","城堡","柳树","紫色"],["手指","麻布","车站","荷花","棕色"],["胳膊","绒布","剧院","枫树","橙色"],["下巴","帆布","市场","百合","灰色"]];
+const WORD_CAT=["身体的一部分","一种材料","一种建筑","一种植物","一种颜色"];
+const WORD_POOL=["眼睛","鼻子","头发","脚趾","嘴唇","木头","塑料","玻璃","纸张","钢铁","医院","教堂","商店","公园","银行","竹子","兰花","桃树","小草","梅花","红色","白色","黑色","粉色","金色"];
+const ALIAS={"手掌":["手掌","手"],"玫瑰":["玫瑰","玫瑰花"],"蓝色":["蓝色","蓝"],"菊花":["菊花","菊"],"绿色":["绿色","绿"],"耳朵":["耳朵","耳"],"棉布":["棉布","棉"],"大桥":["大桥","桥"],"松树":["松树","松"],"黄色":["黄色","黄"],"肩膀":["肩膀","肩"],"皮革":["皮革","皮"],"柳树":["柳树","柳"],"紫色":["紫色","紫"],"手指":["手指","指头"],"麻布":["麻布","麻"],"荷花":["荷花","莲花"],"棕色":["棕色","棕","咖啡色"],"胳膊":["胳膊","手臂","胳臂"],"绒布":["绒布","绒"],"剧院":["剧院","剧场"],"枫树":["枫树","枫"],"橙色":["橙色","橙","橘色"],"下巴":["下巴"],"帆布":["帆布"],"市场":["市场","菜市场"],"百合":["百合","百合花"],"灰色":["灰色","灰"],"丝绸":["丝绸","丝"],"寺庙":["寺庙","庙"],"膝盖":["膝盖"],"羊毛":["羊毛"],"学校":["学校"],"城堡":["城堡"],"车站":["车站","火车站"]};
+const SERIAL_START=[100,95,90,85,80,75,70];
+const TARGET_DIGIT=[1,3,5,7,1,3,5];
+const CLOCK_TIMES=[[11,10],[8,20],[2,45],[4,50],[10,25],[7,40],[1,35]];
+const NAMING=[["狮子","🦁"],["骆驼","🐪"],["犀牛","🦏"],["袋鼠","🦘"],["猫头鹰","🦉"],["企鹅","🐧"],["乌龟","🐢"],["螃蟹","🦀"],["长颈鹿","🦒"],["斑马","🦓"],["马","🐴"],["蝙蝠","🦇"],["蜗牛","🐌"],["青蛙","🐸"],["鹿","🦌"],["船锚","⚓"],["茶壶","🫖"],["梯子","🪜"],["风筝","🪁"],["灯笼","🏮"],["剪刀","✂️"]];
+const NAME_EXTRA=["老虎","豹子","牛","羊","河马","鸽子","鸭子","海龟","龙虾","狗","兔子","老鼠","钥匙","水壶","伞","扇子","钳子","绳子"];
+const SENTENCES=[
+ ["孩子们吃完午饭后在花园里玩耍。","孩子们吃完晚饭后在花园里玩耍。","孩子们吃完午饭后在院子里玩耍。","孩子们吃完午饭后在花园里睡觉。"],
+ ["奶奶每天早上去公园打太极拳。","奶奶每天晚上去公园打太极拳。","奶奶每天早上去广场打太极拳。","爷爷每天早上去公园打太极拳。"],
+ ["他把蓝色的雨伞忘在了公交车上。","他把红色的雨伞忘在了公交车上。","他把蓝色的雨伞忘在了出租车上。","他把蓝色的帽子忘在了公交车上。"],
+ ["我们下个星期六一起去看望老朋友。","我们下个星期天一起去看望老朋友。","我们下个星期六一起去看望老同学。","我们这个星期六一起去看望老朋友。"],
+ ["厨房的窗台上放着三盆小花。","厨房的窗台上放着两盆小花。","阳台的窗台上放着三盆小花。","厨房的窗台上放着三盆小草。"],
+ ["小狗跟着主人慢慢走过了小桥。","小猫跟着主人慢慢走过了小桥。","小狗跟着主人快快走过了小桥。","小狗跟着主人慢慢走过了大桥。"],
+ ["邮递员上午送来了一封厚厚的信。","邮递员下午送来了一封厚厚的信。","邮递员上午送来了一封薄薄的信。","邮递员上午送来了一个厚厚的包裹。"],
+ ["妈妈在市场上买了新鲜的鱼和青菜。","妈妈在超市里买了新鲜的鱼和青菜。","妈妈在市场上买了新鲜的鱼和豆腐。","妈妈在市场上买了新鲜的肉和青菜。"],
+ ["火车在雨中准时到达了北京站。","火车在雪中准时到达了北京站。","火车在雨中晚点到达了北京站。","火车在雨中准时到达了上海站。"],
+ ["邻居家的孩子正在学习弹钢琴。","邻居家的孩子正在学习拉小提琴。","亲戚家的孩子正在学习弹钢琴。","邻居家的孩子已经学会弹钢琴。"],
+ ["桌子上的茶已经慢慢变凉了。","桌子上的咖啡已经慢慢变凉了。","桌子上的茶已经很快变凉了。","柜子上的茶已经慢慢变凉了。"],
+ ["老张每个周末都去河边钓鱼。","老王每个周末都去河边钓鱼。","老张每个周末都去湖边钓鱼。","老张每个月都去河边钓鱼。"],
+ ["天黑以前我们要把衣服收回来。","下雨以前我们要把衣服收回来。","天黑以前我们要把被子收回来。","天黑以前你们要把衣服收回来。"],
+ ["她穿着一件白色的毛衣去上班了。","她穿着一件灰色的毛衣去上班了。","她穿着一件白色的外套去上班了。","她穿着一件白色的毛衣去上学了。"]];
+const FLUENCY=["动物","水果","厨房里的东西","衣服和鞋帽","蔬菜","超市里能买到的东西","职业"];
+const SIMILAR=[ // 第一个选项为正确答案（抽象类别）
+ ["火车","自行车",["都是交通工具","都有轮子","都跑得很快","都要烧油"]],
+ ["手表","尺子",["都是测量用的工具","都有数字","都是长方形的","都可以戴在身上"]],
+ ["苹果","香蕉",["都是水果","都是甜的","都有皮","都是黄色的"]],
+ ["椅子","桌子",["都是家具","都有四条腿","都是木头做的","都放在客厅"]],
+ ["诗","歌",["都是文学艺术作品","都有字","都很好听","都要背下来"]],
+ ["眼睛","耳朵",["都是感觉器官","都长在头上","都有两个","都会疼"]],
+ ["锤子","锯子",["都是工具","都很重","都是铁做的","都会发出声音"]],
+ ["河","湖",["都是水域","都有鱼","都很深","都是蓝色的"]],
+ ["医生","老师",["都是职业","都穿白衣服","都很忙","都在学校"]],
+ ["信","电话",["都是通讯方式","都要花钱","都有声音","都要写字"]],
+ ["大衣","帽子",["都是衣物","都很暖和","都是冬天用的","都挂在门口"]],
+ ["钢琴","小提琴",["都是乐器","都有弦","都很贵","都是黑色的"]],
+ ["胡萝卜","土豆",["都是蔬菜","都长在土里","都是圆的","都要削皮"]],
+ ["菜刀","剪刀",["都是切东西的工具","都很锋利","都是铁做的","都放在厨房"]]];
+const SHAPES=[ // 不对称的方块图形（镜像后不能靠旋转重合）
+ [[1,0],[2,0],[0,1],[1,1],[1,2]],[[0,0],[0,1],[0,2],[0,3],[1,3]],[[1,0],[1,1],[0,2],[1,2],[0,3]],
+ [[0,0],[1,0],[0,1],[1,1],[0,2]],[[1,0],[0,1],[1,1],[1,2],[1,3]],[[0,0],[1,0],[1,1],[1,2],[2,2],[2,1]],[[0,0],[1,0],[1,1],[2,1],[2,2],[3,2]]];
+const CITIES=["北京","上海","广州","深圳","成都","杭州","南京","武汉","西安","天津","重庆","沈阳","郑州","济南","长沙","苏黎世"];
+const PLACES=["家里","亲戚家","医院","养老院","其他地方"];
+const WEEK=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+
+/* ============ 状态 ============ */
+let S, H, T; // settings, history, today's run
+function boot(){ S=load(KEY_SET,null); H=load(KEY_HIS,[]); S?home():setup(); }
+
+/* ============ 首次设置 ============ */
+function setup(){
+  const sel={edu:null};
+  $app.innerHTML=`<h1>每日记忆小测</h1><p class="muted">每天花 10 分钟做一次，记录记忆和思维的变化。先做一个简单设置，只需一次。</p>
+  <div class="card"><p><b>你住在哪个城市？</b></p><div class="opts three" id="cityOpts">${CITIES.slice(0,15).map(c=>`<button class="opt" data-c="${c}">${c}</button>`).join("")}</div>
+  <input class="txt" id="cityIn" placeholder="不在上面？直接写城市名"></div>
+  <div class="card"><p><b>你上学一共多少年？</b><br><span class="small muted">从小学算起，包括中学、大学</span></p>
+  <div class="opts two"><button class="opt" data-e="1">12 年或更少</button><button class="opt" data-e="0">12 年以上</button></div></div>
+  <button class="btn" id="go" disabled>保存，开始使用</button>
+  <p class="foot">所有记录只保存在这台设备上，不会上传。</p>`;
+  let city=null;
+  const check=()=>{$app.querySelector("#go").disabled=!(city&&sel.edu!==null)};
+  $app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{city=b.dataset.c;$app.querySelector("#cityIn").value="";$app.querySelectorAll("[data-c]").forEach(x=>x.classList.toggle("sel",x===b));check()});
+  $app.querySelector("#cityIn").oninput=e=>{city=e.target.value.trim()||null;$app.querySelectorAll("[data-c]").forEach(x=>x.classList.remove("sel"));check()};
+  $app.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{sel.edu=+b.dataset.e;$app.querySelectorAll("[data-e]").forEach(x=>x.classList.toggle("sel",x===b));check()});
+  $app.querySelector("#go").onclick=()=>{S={city,lowEdu:!!sel.edu,created:todayKey()};store(KEY_SET,S);home()};
+}
+
+/* ============ 首页 ============ */
+function home(){
+  const done=H.find(h=>h.date===todayKey());
+  $app.innerHTML=`<h1>每日记忆小测</h1><p class="muted">每天约 10 分钟。重要的不是某一天的分数，而是一段时间里的变化。</p>
+  ${done?`<div class="card"><p>今天已经做过了，得分 <b>${done.total}</b> / 30。</p><p class="small muted">明天再来。如果今天状态不好，也可以重做一次，只保留最新的结果。</p></div>`:""}
+  <button class="btn" id="start">${done?"重新做今天的小测":"开始今天的小测"}</button>
+  ${H.length?`<button class="btn ghost" id="trend">查看我的记录</button>`:""}
+  <div class="card small"><b>做之前请注意</b><br>· 找一个安静的地方，戴好眼镜或助听器<br>· 不要看日历、手机时间，也不要用纸笔记<br>· 家人可以陪在旁边，但请不要提示答案</div>
+  <p class="foot">本小测用于在家记录变化，不能诊断阿尔茨海默病或任何疾病。<br>分数偏低可能有很多原因，如睡眠、情绪、身体不适或药物。如有担心，请咨询医生。<br><a href="#" id="reset" class="muted">修改设置</a></p>`;
+  $app.querySelector("#start").onclick=startRun;
+  if(H.length) $app.querySelector("#trend").onclick=()=>trend();
+  $app.querySelector("#reset").onclick=e=>{e.preventDefault();setup()};
+}
+
+/* ============ 测试流程 ============ */
+const STEPS=["context","orient","learn","digits","vigil","serial","trail","clock","shape","naming","sentence","fluency","similar","recall","done"];
+function startRun(){
+  const f=((dayNum()%7)+7)%7, r=rng(dayNum()*7919+13);
+  T={date:todayKey(),form:f,r,step:0,sc:{},ctx:{},extra:{}};
+  next();
+}
+function next(){ const name=STEPS[T.step++]; STEP[name](); }
+function frame(title,body,stepIdx){
+  const n=STEPS.length-2, i=Math.max(0,T.step-2);
+  $app.innerHTML=`<div class="top"><span>${title}</span><span>${Math.min(i,n)} / ${n}</span></div><div class="prog"><i style="width:${Math.min(i,n)/n*100}%"></i></div>${body}`;
+}
+function choice(container,opts,cls,onPick){
+  container.innerHTML=`<div class="opts ${cls||""}">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>`;
+  container.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{container.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));onPick(+b.dataset.i,b)});
+}
+
+const STEP={};
+
+/* 0 状态记录 */
+STEP.context=()=>{
+  const qs=[["昨晚睡得怎么样？",["好","一般","不好"],"sleep"],["今天心情怎么样？",["好","一般","低落"],"mood"],["今天身体有不舒服吗？",["没有","有一点","明显不舒服"],"ill"],["最近一周换过药吗？",["没有","有"],"med"]];
+  frame("今天的状态",`<h2>先记录一下今天的状态</h2><p class="small muted">这能帮助解释分数的起伏，不计分。</p><div id="qs"></div><button class="btn" id="ok" disabled>下一步</button>`);
+  const box=$app.querySelector("#qs");
+  box.innerHTML=qs.map((q,k)=>`<div class="card"><p>${q[0]}</p><div id="c${k}"></div></div>`).join("");
+  qs.forEach((q,k)=>choice(box.querySelector("#c"+k),q[1],q[1].length===2?"two":"three",i=>{T.ctx[q[2]]=i;$app.querySelector("#ok").disabled=Object.keys(T.ctx).length<qs.length}));
+  $app.querySelector("#ok").onclick=next;
+};
+
+/* 1 定向 6 分 */
+STEP.orient=()=>{
+  const now=new Date(), r=T.r, y=now.getFullYear();
+  const cityOpts=shuffle([S.city,...shuffle(CITIES.filter(c=>c!==S.city),r).slice(0,3)],r);
+  const Q=[
+    ["现在是哪一年？",shuffle([y-2,y-1,y,y+1].map(String),r),String(y),"two"],
+    ["现在是几月？",Array.from({length:12},(_,i)=>`${i+1}月`),`${now.getMonth()+1}月`,"three"],
+    ["今天是几号？","num",now.getDate()],
+    ["今天是星期几？",WEEK.slice(1).concat(WEEK[0]),WEEK[now.getDay()],"two"],
+    ["你现在在哪个城市？",cityOpts,S.city,"two"],
+    ["你现在在什么地方？",PLACES,"__place","two"]];
+  let k=0, pts=0;
+  const ask=()=>{
+    if(k>=Q.length){T.sc.orient=pts;return next();}
+    const [q,opts,ans,cls]=Q[k];
+    frame("今天和这里",`<h2>${q} ${sayBtn(q)}</h2><p class="small muted">不要看日历或手机上的时间。</p><div id="o"></div><button class="btn" id="ok" disabled>下一题</button>`);
+    let pick=null;
+    if(opts==="num"){
+      $app.querySelector("#o").innerHTML=`<input class="txt" id="n" type="number" inputmode="numeric" min="1" max="31" placeholder="输入数字，例如 15">`;
+      $app.querySelector("#n").oninput=e=>{pick=e.target.value;$app.querySelector("#ok").disabled=!pick};
+    } else choice($app.querySelector("#o"),opts,cls,i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
+    $app.querySelector("#ok").onclick=()=>{
+      if(ans==="__place") pts+= (pick!=="其他地方")?1:0;   // 地点无法自动核对，只要选了明确的地点就算对
+      else if(opts==="num") pts+= (+pick===ans)?1:0;
+      else pts+= (pick===ans)?1:0;
+      k++; ask();
+    };
+  };
+  ask();
+};
+
+/* 2 记五个词 */
+STEP.learn=async()=>{
+  const w=WORDS[T.form];
+  frame("记住五个词",`<h2>请记住这五个词</h2><p>我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。</p><button class="btn" id="go">我准备好了</button>`);
+  $app.querySelector("#go").onclick=async()=>{
+    for(let round=1;round<=2;round++){
+      for(const x of w){
+        frame("记住五个词",`<p class="muted">第 ${round} 遍，共 2 遍</p><div class="word">${x}</div>`);
+        speak(x); await sleep(2200);
+      }
+      frame("记住五个词",`<p class="muted">第 ${round} 遍，五个词一起看</p><div class="word" style="font-size:34px;letter-spacing:3px">${w.join("　")}</div>`);
+      await sleep(round===1?7000:9000);
+    }
+    const grid=shuffle([...w,...shuffle(WORD_POOL,T.r).slice(0,5)],T.r);
+    frame("记住五个词",`<h2>刚才的五个词是哪些？</h2><p class="small muted">点出这五个词，不计分。</p><div id="g"></div><button class="btn" id="ok">记住了，继续</button>`);
+    const g=$app.querySelector("#g");
+    g.innerHTML=`<div class="opts two">${grid.map(x=>`<button class="opt">${x}</button>`).join("")}</div>`;
+    g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>b.classList.toggle("sel"));
+    $app.querySelector("#ok").onclick=next;
+  };
+};
+
+/* 3 数字记忆 2 分 */
+STEP.digits=()=>{
+  const r=T.r, gen=n=>{let s=[];while(s.length<n){const d=Math.floor(r()*9)+1;if(!s.includes(d)&&(!s.length||Math.abs(d-s[s.length-1])!==1))s.push(d)}return s};
+  const fwd=gen(5), bwd=gen(3); let pts=0;
+  const run=async(seq,backward)=>{
+    frame("数字记忆",`<h2>${backward?"倒着记数字":"记住这串数字"}</h2><p>${backward?"数字一个一个出现。看完后，请<b>倒过来</b>输入。例如看到 1-2-3，就输入 3-2-1。":"数字一个一个出现。看完后，按<b>同样的顺序</b>输入。"}</p><button class="btn" id="go">开始</button>`);
+    await new Promise(res=>$app.querySelector("#go").onclick=res);
+    for(const d of seq){frame("数字记忆",`<div class="big">${d}</div>`);speak(String(d));await sleep(1000);frame("数字记忆",`<div class="big"></div>`);await sleep(150);}
+    frame("数字记忆",`<h2>请输入${backward?"（倒过来）":""}</h2><input class="txt" id="n" inputmode="numeric" placeholder="只输入数字"><button class="btn" id="ok">确定</button>`);
+    const inp=$app.querySelector("#n"); inp.focus();
+    await new Promise(res=>$app.querySelector("#ok").onclick=res);
+    const want=(backward?[...seq].reverse():seq).join("");
+    if(inp.value.replace(/\D/g,"")===want) pts++;
+  };
+  (async()=>{await run(fwd,false);await run(bwd,true);T.sc.digits=pts;next();})();
+};
+
+/* 4 找数字 1 分 */
+STEP.vigil=()=>{
+  const r=T.r, tgt=TARGET_DIGIT[T.form];
+  let seq=Array(30).fill(0).map(()=>{let d;do{d=Math.floor(r()*9)+1}while(d===tgt);return d});
+  shuffle([...Array(30).keys()],r).slice(0,11).forEach(i=>seq[i]=tgt);
+  frame("找数字",`<h2>看到 ${tgt} 就点按钮</h2><p>数字会一个一个出现，每秒一个，共 30 个。每次看到 <b>${tgt}</b>，就马上点一下下面的大按钮。看到别的数字，不要点。</p><button class="btn" id="go">开始</button>`);
+  $app.querySelector("#go").onclick=async()=>{
+    let err=0, i=0, hit=new Array(30).fill(false);
+    frame("找数字",`<div class="big" id="d"></div><button class="btn" id="tap" style="padding:40px;font-size:28px">看到 ${tgt} 就点我</button>`);
+    const D=$app.querySelector("#d");
+    $app.querySelector("#tap").onclick=()=>{ if(seq[i]===tgt&&!hit[i]) hit[i]=true; else err++; };
+    for(i=0;i<30;i++){D.textContent=seq[i];await sleep(1000);}
+    seq.forEach((d,k)=>{if(d===tgt&&!hit[k])err++});
+    T.sc.vigil=err<=1?1:0; T.extra.vigilErr=err; next();
+  };
+};
+
+/* 5 连续减 7  3 分 */
+STEP.serial=()=>{
+  const start=SERIAL_START[T.form]; const ans=[]; let prev=start;
+  const ask=()=>{
+    if(ans.length>=5){
+      let ok=0,p=start; ans.forEach(a=>{if(a===p-7)ok++;p=a;});
+      T.sc.serial=ok>=4?3:ok>=2?2:ok===1?1:0; return next();
+    }
+    frame("连续减 7",`<h2>从 ${start} 开始，每次减去 7</h2><p>${ans.length===0?`${start} 减 7 等于多少？`:"再减去 7 呢？"}　<span class="muted small">第 ${ans.length+1} 个，共 5 个</span></p><p class="small muted">上一个答案不会显示，请心算。</p><input class="txt" id="n" inputmode="numeric" placeholder="输入数字"><button class="btn" id="ok">确定</button>`);
+    const inp=$app.querySelector("#n"); inp.focus();
+    $app.querySelector("#ok").onclick=()=>{const v=parseInt(inp.value,10);if(isNaN(v))return;ans.push(v);ask();};
+  };
+  ask();
+};
+
+/* 6 连线 1 分 */
+STEP.trail=()=>{
+  const labels=["1","甲","2","乙","3","丙","4","丁","5","戊"], r=rng(1000+T.form*37);
+  const W=340,Hh=380,pts=[];
+  while(pts.length<10){const p=[35+r()*(W-70),35+r()*(Hh-70)];if(pts.every(q=>Math.hypot(q[0]-p[0],q[1]-p[1])>78))pts.push(p);}
+  frame("连线",`<h2>按顺序点圆圈</h2><p>数字和天干交替：<b>1 → 甲 → 2 → 乙 → 3 → 丙 …</b>，从 1 开始，到 戊 结束。点错了没关系，接着点对的那个。</p><svg id="sv" viewBox="0 0 ${W} ${Hh}" style="width:100%;background:#fff;border-radius:16px;border:1px solid var(--line)"></svg><p class="small muted" id="msg"></p>`);
+  const sv=$app.querySelector("#sv"); let k=0, wrong=0; const t0=Date.now();
+  const draw=()=>{
+    let s="";
+    for(let i=1;i<k;i++) s+=`<line x1="${pts[i-1][0]}" y1="${pts[i-1][1]}" x2="${pts[i][0]}" y2="${pts[i][1]}" stroke="#3f7f73" stroke-width="4"/>`;
+    pts.forEach((p,i)=>s+=`<g data-i="${i}" style="cursor:pointer"><circle cx="${p[0]}" cy="${p[1]}" r="27" fill="${i<k?"#e1efeb":"#fff"}" stroke="#3f7f73" stroke-width="3"/><text x="${p[0]}" y="${p[1]+9}" text-anchor="middle" font-size="25" fill="#23302c">${labels[i]}</text></g>`);
+    sv.innerHTML=s;
+    sv.querySelectorAll("g").forEach(g=>g.onclick=()=>{const i=+g.dataset.i; if(i===k){k++;draw();if(k===10){T.sc.trail=wrong<=1?1:0;T.extra.trailSec=Math.round((Date.now()-t0)/1000);T.extra.trailWrong=wrong;setTimeout(next,600);}} else if(i>k){wrong++;$app.querySelector("#msg").textContent="不是这个，再想想下一个是什么。";}});
+  };
+  draw();
+};
+
+/* 7a 拨钟 2 分 */
+STEP.clock=()=>{
+  const [hh,mm]=CLOCK_TIMES[T.form];
+  const txt=`${hh} 点 ${mm} 分`;
+  let ang={h:0,m:0}, active="m";
+  frame("时钟",`<h2>把时钟拨到 ${txt} ${sayBtn("把时钟拨到"+txt)}</h2><p class="small">先选要拨的指针，再在表盘上点或拖动。<b>长的是分针，短的是时针。</b></p>
+  <div class="opts two"><button class="opt sel" data-h="m">拨分针（长）</button><button class="opt" data-h="h">拨时针（短）</button></div>
+  <svg id="ck" viewBox="0 0 300 300" style="width:100%;max-width:340px;display:block;margin:14px auto"></svg><button class="btn" id="ok">拨好了</button>`);
+  const ck=$app.querySelector("#ck");
+  const draw=()=>{
+    let s=`<circle cx="150" cy="150" r="140" fill="#fff" stroke="#23302c" stroke-width="4"/>`;
+    for(let i=1;i<=12;i++){const a=(i*30-90)*Math.PI/180;s+=`<text x="${150+112*Math.cos(a)}" y="${150+112*Math.sin(a)+9}" text-anchor="middle" font-size="26" fill="#23302c">${i}</text>`}
+    for(let i=0;i<60;i++){const a=(i*6-90)*Math.PI/180,r1=i%5?132:126;s+=`<line x1="${150+r1*Math.cos(a)}" y1="${150+r1*Math.sin(a)}" x2="${150+138*Math.cos(a)}" y2="${150+138*Math.sin(a)}" stroke="#999" stroke-width="${i%5?1:2}"/>`}
+    const hand=(deg,len,w,c)=>{const a=(deg-90)*Math.PI/180;return `<line x1="150" y1="150" x2="${150+len*Math.cos(a)}" y2="${150+len*Math.sin(a)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`};
+    s+=hand(ang.h,70,9,active==="h"?"#3f7f73":"#23302c")+hand(ang.m,112,5,active==="m"?"#3f7f73":"#23302c")+`<circle cx="150" cy="150" r="7" fill="#23302c"/>`;
+    ck.innerHTML=s;
+  };
+  const setFrom=e=>{const b=ck.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*300-150,y=(e.clientY-b.top)/b.height*300-150;let d=(Math.atan2(y,x)*180/Math.PI+90+360)%360;
+    ang[active]= active==="m" ? Math.round(d/30)*30%360 : Math.round(d/15)*15%360; draw();};
+  let down=false; ck.onpointerdown=e=>{down=true;setFrom(e)}; ck.onpointermove=e=>{if(down)setFrom(e)}; window.onpointerup=()=>down=false;
+  $app.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{active=b.dataset.h;$app.querySelectorAll("[data-h]").forEach(x=>x.classList.toggle("sel",x===b));draw()});
+  draw();
+  $app.querySelector("#ok").onclick=()=>{
+    let p=0; if(ang.m===mm*6%360) p++;
+    const H0=(hh%12)*30, okH = mm<30 ? [H0,(H0+15)%360] : [(H0+15)%360,(H0+30)%360];
+    if(okH.includes(ang.h)) p++;
+    T.sc.clock=p; next();
+  };
+};
+
+/* 7b 图形 1 分 */
+STEP.shape=()=>{
+  const cells=SHAPES[T.form], r=T.r;
+  const rot=c=>c.map(([x,y])=>[-y,x]), mir=c=>c.map(([x,y])=>[-x,y]);
+  const normz=c=>{const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>[x-mx,y-my])};
+  const rots=c=>{let a=[c];for(let i=0;i<3;i++)a.push(rot(a[a.length-1]));return a.map(normz)};
+  const key=c=>normz(c).map(p=>p.join(",")).sort().join(";");
+  const same=rots(cells), m=rots(mir(cells));
+  const correct=same[1+Math.floor(r()*3)];
+  // 把一块挪到别处、仍然连在一起、但和原图形（含翻面）都不一样的变体
+  const allKeys=new Set([...same,...m].map(key));
+  const conn=c=>{const ks=new Set(c.map(p=>p.join(","))),seen=new Set([c[0].join(",")]),st=[c[0]];while(st.length){const [x,y]=st.pop();[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const k=(x+dx)+","+(y+dy);if(ks.has(k)&&!seen.has(k)){seen.add(k);st.push([x+dx,y+dy])}})}return seen.size===c.length};
+  let alt=null;
+  for(const i of shuffle([...cells.keys()],r)){
+    const rest=cells.filter((_,j)=>j!==i), have=new Set(rest.map(p=>p.join(",")));
+    const cand=[];rest.forEach(([x,y])=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const q=[x+dx,y+dy];if(!have.has(q.join(","))&&!(q[0]===cells[i][0]&&q[1]===cells[i][1]))cand.push(q)}));
+    for(const q of shuffle(cand,r)){const c=rest.concat([q]);if(conn(c)&&!allKeys.has(key(c))){alt=c;break}}
+    if(alt)break;
+  }
+  const opts=shuffle([{c:correct,ok:1},{c:m[1],ok:0},{c:m[2],ok:0},{c:rots(alt)[2],ok:0}],r);
+  const svgOf=c=>{const n=normz(c),w=Math.max(...n.map(p=>p[0]))+1,h=Math.max(...n.map(p=>p[1]))+1,u=Math.min(110/Math.max(w,h),32);return `<svg viewBox="0 0 ${w*u+8} ${h*u+8}" style="height:110px;max-width:100%">${n.map(([x,y])=>`<rect x="${x*u+4}" y="${y*u+4}" width="${u}" height="${u}" fill="#9cc7bd" stroke="#23302c" stroke-width="2"/>`).join("")}</svg>`};
+  frame("图形",`<h2>哪一个和上面的图形一样？</h2><p class="small">只是转了个方向，不是翻面，也没有少块。</p><div style="text-align:center;padding:10px;background:#fff;border-radius:16px">${svgOf(cells)}</div><div class="grid" id="g" style="margin-top:14px"></div><button class="btn" id="ok" disabled>确定</button>`);
+  const g=$app.querySelector("#g"); let pick=null;
+  g.innerHTML=opts.map((o,i)=>`<button class="opt" data-i="${i}" style="padding:10px">${svgOf(o.c)}</button>`).join("");
+  g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{pick=+b.dataset.i;g.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));$app.querySelector("#ok").disabled=false});
+  $app.querySelector("#ok").onclick=()=>{T.sc.shape=opts[pick].ok;next()};
+};
+
+/* 8a 看图说名 3 分 */
+STEP.naming=()=>{
+  const items=[0,1,2].map(i=>NAMING[(T.form*3+i)%NAMING.length]); let k=0, pts=0;
+  const ask=()=>{
+    if(k>=3){T.sc.naming=pts;return next();}
+    const [name,emo]=items[k], r=T.r;
+    const opts=shuffle([name,...shuffle(NAMING.map(n=>n[0]).filter(n=>n!==name).concat(NAME_EXTRA),r).slice(0,5)],r);
+    frame("看图认物",`<h2>这是什么？</h2><div class="emoji">${emo}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`);
+    let pick=null; choice($app.querySelector("#o"),opts,"three",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
+    $app.querySelector("#ok").onclick=()=>{if(pick===name)pts++;k++;ask()};
+  };
+  ask();
+};
+
+/* 8b 句子记忆 2 分 */
+STEP.sentence=()=>{
+  const items=[SENTENCES[(T.form*2)%14],SENTENCES[(T.form*2+1)%14]]; let k=0,pts=0;
+  const ask=async()=>{
+    if(k>=2){T.sc.sentence=pts;return next();}
+    const s=items[k];
+    frame("记句子",`<h2>请仔细看这句话</h2><p class="muted small">它会显示 6 秒，之后请从四个很像的句子里找出它。</p><button class="btn" id="go">开始</button>`);
+    await new Promise(res=>$app.querySelector("#go").onclick=res);
+    frame("记句子",`<div class="word" style="font-size:28px;letter-spacing:1px;line-height:1.6">${s[0]}</div>`); speak(s[0]); await sleep(6000);
+    const opts=shuffle(s,T.r);
+    frame("记句子",`<h2>刚才是哪一句？</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`);
+    let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
+    $app.querySelector("#ok").onclick=()=>{if(pick===s[0])pts++;k++;ask()};
+  };
+  ask();
+};
+
+/* 8c 说词语 2 分 */
+STEP.fluency=()=>{
+  const cat=FLUENCY[T.form];
+  frame("说词语",`<h2>一分钟内，写出尽量多的「${cat}」 ${sayBtn("一分钟内，写出尽量多的"+cat)}</h2><p>每写一个，点“添加”或按回车。可以用手写或语音输入。</p><button class="btn" id="go">开始计时</button>`);
+  $app.querySelector("#go").onclick=()=>{
+    const list=[]; let left=60;
+    frame("说词语",`<div class="timer" id="tm">还剩 60 秒</div><h2>「${cat}」</h2><input class="txt" id="n" placeholder="写一个，按添加"><button class="btn" id="add">添加</button><div class="chips" id="ch"></div>`);
+    const inp=$app.querySelector("#n"); inp.focus();
+    const add=()=>{inp.value.split(/[\s,，、。;；]+/).map(norm).filter(Boolean).forEach(w=>{if(!list.includes(w))list.push(w)});inp.value="";$app.querySelector("#ch").innerHTML=list.map(w=>`<span>${w}</span>`).join("");inp.focus()};
+    $app.querySelector("#add").onclick=add; inp.onkeydown=e=>{if(e.key==="Enter")add()};
+    const iv=setInterval(()=>{left--;const tm=$app.querySelector("#tm");if(tm)tm.textContent=`还剩 ${left} 秒`;if(left<=0){clearInterval(iv);add();
+      T.sc.fluency=list.length>=8?2:list.length>=4?1:0; T.extra.fluencyN=list.length; next();}},1000);
+  };
+};
+
+/* 8d 找共同点 2 分 */
+STEP.similar=()=>{
+  const items=[SIMILAR[(T.form*2)%14],SIMILAR[(T.form*2+1)%14]]; let k=0,pts=0;
+  const ask=()=>{
+    if(k>=2){T.sc.similar=pts;return next();}
+    const [a,b,o]=items[k], opts=shuffle(o,T.r);
+    frame("找共同点",`<h2>「${a}」和「${b}」有什么共同点？ ${sayBtn(a+"和"+b+"有什么共同点")}</h2><p class="small muted">选最恰当的一个。</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`);
+    let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
+    $app.querySelector("#ok").onclick=()=>{if(pick===o[0])pts++;k++;ask()};
+  };
+  ask();
+};
+
+/* 9 回忆五个词 5 分 */
+STEP.recall=()=>{
+  const w=WORDS[T.form];
+  frame("回忆五个词",`<h2>开头记的五个词，还记得哪些？ ${sayBtn("开头记的五个词，还记得哪些")}</h2><p>想到几个写几个，顺序不重要。想不起来的可以空着。</p>
+  ${[0,1,2,3,4].map(i=>`<input class="txt" data-i="${i}" placeholder="第 ${i+1} 个">`).join("")}<button class="btn" id="ok">写好了</button>`);
+  $app.querySelector("#ok").onclick=()=>{
+    const got=[...$app.querySelectorAll("input")].map(x=>norm(x.value)).filter(Boolean);
+    const hit=w.map(word=>got.some(g=>(ALIAS[word]||[word]).some(a=>g===a||(g.length>=2&&g.includes(word)))));
+    T.sc.recall=hit.filter(Boolean).length; T.extra.recallFree=hit;
+    const miss=w.map((x,i)=>i).filter(i=>!hit[i]); const cue={};
+    // 提示回忆：不计分，只记录
+    let m=0;
+    const cueAsk=()=>{
+      if(m>=miss.length){T.extra.cue=cue;return next();}
+      const i=miss[m], word=w[i], r=T.r;
+      const opts=shuffle([word,...shuffle(WORD_POOL,r).slice(0,2)],r);
+      frame("回忆五个词",`<h2>提示：其中一个词是「${WORD_CAT[i]}」</h2><p class="small muted">从下面选，不计分，只帮助了解记忆情况。</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`);
+      let pick=null; choice($app.querySelector("#o"),opts,"three",j=>{pick=opts[j];$app.querySelector("#ok").disabled=false});
+      $app.querySelector("#ok").onclick=()=>{cue[word]=pick===word;m++;cueAsk()};
+    };
+    cueAsk();
+  };
+};
+
+/* 完成 */
+STEP.done=()=>{
+  const sc=T.sc;
+  const dom={orient:sc.orient, memory:sc.recall, attention:sc.digits+sc.vigil+sc.serial, visexec:sc.trail+sc.clock+sc.shape, language:sc.naming+sc.sentence+sc.fluency+sc.similar};
+  let total=Object.values(dom).reduce((a,b)=>a+b,0); if(S.lowEdu) total=Math.min(30,total+1);
+  const rec={date:T.date,form:T.form,total,dom,sc,ctx:T.ctx,extra:T.extra,practice:H.filter(h=>h.date!==T.date).length===0};
+  H=H.filter(h=>h.date!==T.date).concat([rec]).sort((a,b)=>a.date<b.date?-1:1); store(KEY_HIS,H);
+  trend(true);
+};
+
+/* ============ 记录与趋势 ============ */
+const DOM=[["orient","今天和这里",6],["memory","记忆",5],["attention","注意力与计算",6],["visexec","视觉与执行",4],["language","语言",9]];
+function analyse(){
+  const real=H.filter(h=>!h.practice);
+  const base=real.slice(0,7); const ready=base.length>=7;
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const baseline=ready?avg(base.map(h=>h.total)):null, baseRecall=ready?avg(base.map(h=>h.dom.memory)):null;
+  const alerts=[];
+  if(ready){
+    const after=real.slice(7);
+    const roll=(i,f)=>{const s=after.slice(Math.max(0,i-6),i+1);return avg(s.map(f))};
+    let runT=0, runM=0;
+    after.forEach((h,i)=>{ runT = roll(i,x=>x.total)<=baseline-3 ? runT+1 : 0; runM = roll(i,x=>x.dom.memory)<=baseRecall-2 ? runM+1 : 0; });
+    if(runT>=14) alerts.push(["最近两周的分数比平时低","近两周的平均分持续比你最初的水平低 3 分以上。这可能和睡眠、情绪或身体状况有关，也值得在下次看医生时提一下。"]);
+    if(runM>=14) alerts.push(["最近两周回忆词语的成绩比平时低","近两周记住的词语平均比你最初的水平少 2 个以上。建议在下次看医生时提一下。"]);
+  }
+  const week=H.filter(h=>(new Date()-new Date(h.date))/864e5<7);
+  if(week.filter(h=>h.sc.orient<=4).length>=3) alerts.push(["这一周有几天答错了日期或地点","最近 7 天里有 3 天以上，在“今天和这里”部分答错了 2 题或更多。建议和家人或医生聊一聊。"]);
+  return {baseline,ready,alerts,realN:real.length};
+}
+function chart(){
+  const pts=H.slice(-60); if(pts.length<2) return "";
+  const W=500,Ht=220,pad=34, x=i=>pad+i*(W-pad-10)/Math.max(1,pts.length-1), y=v=>Ht-24-(v/30)*(Ht-44);
+  const {baseline}=analyse();
+  let s=`<svg viewBox="0 0 ${W} ${Ht}" style="width:100%">`;
+  [0,10,20,30].forEach(v=>s+=`<line x1="${pad}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#e5ece9"/><text x="${pad-6}" y="${y(v)+5}" text-anchor="end" font-size="13" fill="#8a9692">${v}</text>`);
+  if(baseline!=null) s+=`<rect x="${pad}" width="${W-pad-10}" y="${y(baseline+2)}" height="${y(baseline-2)-y(baseline+2)}" fill="#e1efeb"/><text x="${W-12}" y="${y(baseline+2)-4}" text-anchor="end" font-size="12" fill="#3f7f73">你的平常水平</text>`;
+  const ra=pts.map((_,i)=>{const s2=pts.slice(Math.max(0,i-6),i+1);return s2.reduce((a,h)=>a+h.total,0)/s2.length});
+  s+=`<polyline fill="none" stroke="#3f7f73" stroke-width="3" points="${ra.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>`;
+  pts.forEach((h,i)=>s+=`<circle cx="${x(i)}" cy="${y(h.total)}" r="4" fill="${h.practice?"#ccc":"#9cc7bd"}"/>`);
+  s+=`<text x="${pad}" y="${Ht-4}" font-size="12" fill="#8a9692">${pts[0].date.slice(5)}</text><text x="${W-10}" y="${Ht-4}" text-anchor="end" font-size="12" fill="#8a9692">${pts[pts.length-1].date.slice(5)}</text></svg>`;
+  return s+`<p class="small muted">圆点是每天的分数，绿线是 7 天平均${baseline!=null?"，浅绿色带是你的平常水平（±2 分）":""}。</p>`;
+}
+function trend(justDone){
+  const last=H[H.length-1], an=analyse();
+  const recent=H.slice(-7), avgDom=k=>recent.reduce((a,h)=>a+h.dom[k],0)/recent.length;
+  $app.innerHTML=`${justDone?`<h1>完成了，谢谢你</h1><div class="card"><div class="score">${last.total}<small> / 30</small></div><p class="muted" style="text-align:center">今天的结果已保存。${last.practice?"第一次是练习，不计入你的平常水平。":""}</p></div>`:`<h1>我的记录</h1>`}
+  ${!an.ready?`<div class="card small">再做 ${Math.max(0,7-an.realN)} 次，就能算出你的“平常水平”，之后会和它比较变化。</div>`:""}
+  ${an.alerts.map(a=>`<div class="card alert"><h3>${a[0]}</h3><p>${a[1]}</p></div>`).join("")}
+  ${H.length>=2?`<div class="card"><b>分数变化</b>${chart()}</div>`:""}
+  <div class="card"><b>最近 ${recent.length} 次的各部分表现</b>${DOM.map(([k,n,mx])=>{const v=avgDom(k),p=Math.round(v/mx*100);return `<div class="row"><span>${n}</span><span class="muted small">${v.toFixed(1)} / ${mx}</span></div><div class="track"><i style="width:${Math.max(p,3)}%"></i></div>`}).join("")}</div>
+  <div class="card"><b>历史记录</b><table><tr><th>日期</th><th>得分</th><th>睡眠</th><th>心情</th></tr>${H.slice().reverse().slice(0,30).map(h=>`<tr><td>${h.date}</td><td>${h.total}${h.practice?" <span class='small muted'>练习</span>":""}</td><td>${["好","一般","不好"][h.ctx.sleep]??""}</td><td>${["好","一般","低落"][h.ctx.mood]??""}</td></tr>`).join("")}</table></div>
+  <button class="btn ghost" onclick="window.print()">打印 / 保存给医生看</button>
+  <button class="btn" onclick="home()">回首页</button>
+  <p class="foot">这是在家使用的记录工具，不能诊断任何疾病，也不能换算成医院量表（如 MMSE、MoCA）的分数。<br>如果出现突然的糊涂、在熟悉的地方迷路、说话找不到词，请尽快就医。</p>`;
+  window.scrollTo(0,0);
+}
+
+boot();
+</script>
+</body>
+</html>
