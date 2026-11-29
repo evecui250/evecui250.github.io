@@ -99,14 +99,15 @@ const TXT={
  clock:t=>"把时钟拨到"+t, shape:"哪一个和上面的图形一样？只是转了个方向，不是翻面。",
  naming:"这是什么？", sentIntro:"请仔细看这句话。之后请从四个很像的句子里，找出它。", sentQ:"刚才是哪一句？",
  similar:(a,b)=>`${a}和${b}有什么共同点？`, recall:"开头记的五个词是哪些？请点出来。", done:"完成了，谢谢你。"};
+const NUM_ZH="一二三四五";
 const OPT_TEXTS=()=>{const y=new Date().getFullYear(),a=[];for(let i=y-3;i<=y+4;i++)a.push(String(i));for(let i=1;i<=12;i++)a.push(i+"月");for(let i=1;i<=31;i++)a.push(i+"号");
   return a.concat(WEEK,CITIES,PROV_ALL,PLACES,["好","一般","不好","低落","没有","有一点","明显不舒服","有"])};
 const ORIENT_Q=["现在是哪一年？","现在是几月？","今天是几号？","今天是星期几？","你现在在哪个城市？","你现在在哪个省？","你现在在什么地方？"];
 function allTexts(){ // 生成语音文件用
   const o=new Set(Object.values(TXT).filter(v=>typeof v==="string")); ORIENT_Q.forEach(x=>o.add(x));
   for(let d=0;d<10;d++)o.add(String(d));
-  WORDS.forEach(w=>{w.forEach(x=>o.add(x));o.add(w.join("，"));o.add(TXT.learnAgain(w))});
-  OPT_TEXTS().forEach(x=>o.add(x));
+  WORDS.forEach(w=>{w.forEach((x,i)=>o.add(`第${NUM_ZH[i]}个词，${x}`));o.add(w.join("，"));o.add(TXT.learnAgain(w))});
+  OPT_TEXTS().forEach(x=>o.add("你选了"+x));
   TARGET_DIGIT.forEach(t=>o.add(TXT.vigil(t))); SERIAL_START.forEach(n=>o.add(TXT.serial0(n)));
   CLOCK_TIMES.forEach(([h,m])=>o.add(TXT.clock(`${h} 点 ${m} 分`)));
   SENTENCES.forEach(x=>o.add(x[0])); SIMILAR.forEach(([a,b])=>o.add(TXT.similar(a,b)));
@@ -237,7 +238,7 @@ function frame(title,body,sub){
 }
 function choice(container,opts,cls,onPick,read){
   container.innerHTML=`<div class="opts ${cls||""}">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>`;
-  container.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{container.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));if(read)speak(opts[+b.dataset.i]);onPick(+b.dataset.i,b)});
+  container.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{container.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));if(read)speak("你选了"+opts[+b.dataset.i]);onPick(+b.dataset.i,b)});
 }
 
 const STEP={};
@@ -307,7 +308,7 @@ STEP.learn=async()=>{
   T.extra.dist1=pools.map(p=>p[0]); T.extra.dist2=pools.flatMap(p=>p.slice(1,3));
   frame("记住五个词",`<h2>请记住这五个词 ${say(TXT.learnIntro)}</h2><p>我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。</p><button class="btn" id="go">我准备好了</button>`);
   $app.querySelector("#go").onclick=async()=>{
-    for(const x of w){ frame("记住五个词",`<p class="muted">一个一个看</p><div class="word">${x}</div>`); await speakWait(x,1800); }
+    for(let i=0;i<5;i++){ const x=w[i]; frame("记住五个词",`<p class="muted">第 ${i+1} 个词</p><div class="word">${x}</div>`); await speakWait(`第${NUM_ZH[i]}个词，${x}`,2000,4000); }
     frame("记住五个词",`<p class="muted">五个词一起看，再读一遍</p><div class="word" style="font-size:34px;letter-spacing:3px">${w.join("　")}</div><button class="btn" id="ok">记住了</button>`);
     const ok=$app.querySelector("#ok"); ok.disabled=true; await speakWait(w.join("，"),5000,8000); ok.disabled=false;
     ok.onclick=()=>pickWords("记住五个词",TXT.learnCheck,shuffle([...w,...T.extra.dist1],r),picked=>{
