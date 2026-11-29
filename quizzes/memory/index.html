@@ -220,8 +220,8 @@ function home(){
   const hi=hr<11?"早上好":hr<14?"中午好":hr<18?"下午好":"晚上好";
   $app.innerHTML=`<img src="img/hero.webp" alt="" style="width:100%;display:block;border-radius:28px 28px 0 0;margin-top:4px;aspect-ratio:3/2;object-fit:cover"><div class="hero" style="border-radius:0 0 28px 28px;margin-top:0"><div class="date">${d.getMonth()+1}月${d.getDate()}日 ${WEEK[d.getDay()]}</div><h1>${hi}</h1>
   ${done?`<div style="margin-top:18px;display:flex;align-items:center;gap:14px">${ring(done.total,64)}<div><b>今天已经完成</b><br><span class="small muted">明天再来就好</span></div></div>`:""}
-  <button class="btn" id="start">${done?"再做一次":"开始"}</button></div>
-  ${H.length?`<button class="btn ghost" id="trend">我的记录</button>`:""}
+  <button class="btn" id="start">${done?"再做一次":"开始"}</button>
+  ${H.length?`<button class="btn ghost" id="trend" style="background:rgba(255,255,255,.7)">我的记录</button>`:""}</div>
   <p class="foot">不能代替医生诊断 · <a href="#" id="reset">设置</a> · <a href="#" id="wipe">清空</a></p>`;
   $app.querySelector("#start").onclick=startRun;
   if(H.length) $app.querySelector("#trend").onclick=()=>trend();
