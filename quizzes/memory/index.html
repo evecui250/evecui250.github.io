@@ -122,12 +122,14 @@ const TXT={
 const NUM_ZH="一二三四五";
 const OPT_TEXTS=()=>{const y=new Date().getFullYear(),a=[];for(let i=y-3;i<=y+4;i++)a.push(String(i));for(let i=1;i<=12;i++)a.push(i+"月");for(let i=1;i<=31;i++)a.push(i+"号");
   return a.concat(WEEK,CITIES,PROV_ALL,PLACES,["好","一般","不好","低落","没有","有一点","明显不舒服","有"])};
+const CTX_TEXTS=["昨晚睡得怎么样？","今天心情怎么样？","今天身体有不舒服吗？","最近一周换过药吗？","好","一般","不好","低落","没有","有一点","明显不舒服","有"];
 const ORIENT_Q=["现在是哪一年？","现在是几月？","今天是几号？","今天是星期几？","你现在在哪个城市？","你现在在哪个省？","你现在在什么地方？"];
 function allTexts(){ // 生成语音文件用
   const o=new Set(Object.values(TXT).filter(v=>typeof v==="string")); ORIENT_Q.forEach(x=>o.add(x));
   for(let d=0;d<10;d++)o.add(String(d));
   WORDS.forEach(w=>w.forEach(x=>o.add(x)));
-  OPT_TEXTS().forEach(x=>o.add("你选了"+x));
+  OPT_TEXTS().forEach(x=>o.add(x)); CTX_TEXTS.forEach(x=>o.add(x));
+  NAMING.concat(NAME_EXTRA,WORD_POOL).forEach(x=>o.add(x)); for(let n=20;n<=115;n++)o.add(String(n)); SENTENCES.forEach(x=>x.forEach(y=>o.add(y)));
   TARGET_DIGIT.forEach(t=>o.add(TXT.vigil(t))); SERIAL_START.forEach(n=>o.add(TXT.serial0(n)));
   CLOCK_TIMES.forEach(([h,m])=>o.add(TXT.clock(`${h} 点 ${m} 分`)));
   SENTENCES.forEach(x=>o.add(x[0])); 
@@ -278,7 +280,7 @@ function frame(title,body,sub){
 }
 function choice(container,opts,cls,onPick,read){
   container.innerHTML=`<div class="opts ${cls||""}">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>`;
-  container.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{container.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));if(read)speak("你选了"+opts[+b.dataset.i]);onPick(+b.dataset.i,b)});
+  container.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{container.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));if(read===true)speak(opts[+b.dataset.i]); else if(typeof read==="function")read(opts[+b.dataset.i]);onPick(+b.dataset.i,b)});
 }
 
 const STEP={};
@@ -303,10 +305,14 @@ function keypad(box,onDone,maxLen){
 /* 0 状态记录 */
 STEP.context=()=>{
   const qs=[["昨晚睡得怎么样？",["好","一般","不好"],"sleep"],["今天心情怎么样？",["好","一般","低落"],"mood"],["今天身体有不舒服吗？",["没有","有一点","明显不舒服"],"ill"],["最近一周换过药吗？",["没有","有"],"med"]];
-  frame("今天的状态",`<h2>先记录一下今天的状态 ${say(TXT.ctx)}</h2><p class="small muted">不计分</p><div id="qs"></div><button class="btn" id="ok" disabled>下一步</button>`);
+  frame("今天的状态",`<h2>先记录一下今天的状态 ${sayBtn(TXT.ctx)}</h2><p class="small muted">不计分</p><div id="qs"></div><button class="btn" id="ok" disabled>下一步</button>`);
   const box=$app.querySelector("#qs");
   box.innerHTML=qs.map((q,k)=>`<div class="card"><p>${q[0]}</p><div id="c${k}"></div></div>`).join("");
-  qs.forEach((q,k)=>choice(box.querySelector("#c"+k),q[1],q[1].length===2?"two":"three",i=>{T.ctx[q[2]]=i;$app.querySelector("#ok").disabled=Object.keys(T.ctx).length<qs.length},true));
+  // 先读第一题；每选一个，读出选项，再读下一道还没答的题
+  setTimeout(()=>speakSeq([TXT.ctx,qs[0][0]]),150);
+  qs.forEach((q,k)=>choice(box.querySelector("#c"+k),q[1],q[1].length===2?"two":"three",i=>{T.ctx[q[2]]=i;$app.querySelector("#ok").disabled=Object.keys(T.ctx).length<qs.length},opt=>{
+    const nx=qs.find(x=>T.ctx[x[2]]===undefined&&x!==q); speakSeq(nx?[opt,nx[0]]:[opt]);
+  }));
   $app.querySelector("#ok").onclick=next;
 };
 
@@ -365,7 +371,7 @@ function pickWords(title,q,grid,onDone,n=3){
   frame(title,`<h2>${q.replace(/[。？]$/,"")}？ ${sayBtn(q)}</h2><p class="small muted">点出 ${n} 个，再点一次可取消</p><div id="g"></div><button class="btn" id="ok" disabled>选好了（0 / ${n}）</button>`);
   const g=$app.querySelector("#g"), ok=$app.querySelector("#ok");
   g.innerHTML=`<div class="opts three">${grid.map((x,i)=>`<button class="opt" data-i="${i}">${x}</button>`).join("")}</div>`;
-  g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(sel.has(i))sel.delete(i); else if(sel.size<n)sel.add(i); b.classList.toggle("sel",sel.has(i)); ok.disabled=sel.size!==n; ok.textContent=`选好了（${sel.size} / ${n}）`;});
+  g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(sel.has(i))sel.delete(i); else if(sel.size<n){sel.add(i);speak(grid[i]);} b.classList.toggle("sel",sel.has(i)); ok.disabled=sel.size!==n; ok.textContent=`选好了（${sel.size} / ${n}）`;});
   ok.onclick=()=>onDone([...sel].map(i=>grid[i]));
 }
 
@@ -417,7 +423,7 @@ STEP.serial=()=>{
     }
     const c=prev-7, opts=shuffle([c,c+1,c-1,c+10].map(String),r);
     frame("连续减 7",`<h2>${ans.length===0?`${start} 减 7 等于多少？`:`你选的是 ${prev}。再减去 7 呢？`} ${say(ans.length===0?TXT.serial0(start):TXT.serialN)}</h2><p class="small muted">心算 · 第 ${ans.length+1} / 5 个</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,ans.length/5);
-    let pick=null; choice($app.querySelector("#o"),opts,"two",i=>{pick=+opts[i];$app.querySelector("#ok").disabled=false});
+    let pick=null; choice($app.querySelector("#o"),opts,"two",i=>{pick=+opts[i];$app.querySelector("#ok").disabled=false},true);
     $app.querySelector("#ok").onclick=()=>{ans.push(pick);ask()};
   };
   ask();
@@ -508,7 +514,7 @@ STEP.naming=()=>{
     const name=items[k], img=`<img src="img/n${NAMING.indexOf(name)}.webp" alt="" style="width:min(64vw,240px);height:min(64vw,240px);display:block;margin:0 auto;border-radius:24px;background:#fff;box-shadow:0 4px 20px rgba(90,70,40,.08)">`, r=T.r;
     const opts=shuffle([name,...shuffle(NAMING.filter(n=>n!==name).concat(NAME_EXTRA),r).slice(0,5)],r);
     frame("看图认物",`<h2>这是什么？ ${say(TXT.naming)}</h2><div style="margin:8px 0 14px">${img}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`,k/3);
-    let pick=null; choice($app.querySelector("#o"),opts,"three",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
+    let pick=null; choice($app.querySelector("#o"),opts,"three",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false},true);
     $app.querySelector("#ok").onclick=()=>{if(pick===name)pts++;else miss("看图认物",`这是什么？<br><img src="img/n${NAMING.indexOf(name)}.webp" alt="" style="width:80px;height:80px;border-radius:12px;margin-top:6px">`,pick,name);k++;ask()};
   };
   ask();
@@ -525,7 +531,7 @@ STEP.sentence=()=>{
     frame("记句子",`<div class="word" style="font-size:28px;letter-spacing:1px;line-height:1.6">${s[0]}</div>`); await speakWait(s[0],6000,9000);
     const opts=shuffle(s,T.r);
     frame("记句子",`<h2>刚才是哪一句？ ${sayBtn(TXT.sentQ)}</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,(k+.5)/2);
-    let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
+    let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false},true);
     $app.querySelector("#ok").onclick=()=>{if(pick===s[0])pts++;else miss("记句子","刚才是哪一句",pick,s[0]);k++;ask()};
   };
   ask();
