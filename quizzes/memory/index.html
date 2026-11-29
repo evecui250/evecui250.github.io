@@ -57,7 +57,7 @@
 <script>
 /* ============ 数据与工具 ============ */
 const $app = document.getElementById("app");
-const KEY_SET="memcheck-settings-v1", KEY_HIS="memcheck-history-v1";
+const KEY_SET="memcheck-settings-v2", KEY_HIS="memcheck-history-v1";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const todayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
