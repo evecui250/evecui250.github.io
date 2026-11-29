@@ -65,7 +65,38 @@ const dayNum=(d=new Date())=>Math.floor((new Date(d.getFullYear(),d.getMonth(),d
 function rng(seed){return()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}}
 function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const norm=s=>String(s||"").replace(/[\s，,。.、；;！!？?"“”'‘’]/g,"").trim();
-function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="zh-CN";u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+let ZH=null; function pickVoice(){try{const v=speechSynthesis.getVoices();ZH=v.find(x=>/zh[-_]CN/i.test(x.lang))||v.find(x=>/^zh/i.test(x.lang))||null}catch(e){}}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+function tts(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="zh-CN";if(ZH)u.voice=ZH;u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+// 朗读：优先播放提前录好的语音文件（微信、静音模式下也能出声），没有文件时再用手机自带朗读
+const PL=new Audio(); PL.preload="auto";
+const vhash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,"0")};
+function speak(t){ try{speechSynthesis.cancel()}catch(e){} try{ PL.pause(); PL.onerror=()=>tts(t); PL.src="a/"+vhash(t)+".mp3"; const p=PL.play(); p&&p.catch(()=>{}); }catch(e){ tts(t); } }
+const say=t=>{setTimeout(()=>speak(t),120);return sayBtn(t)};
+// iPhone / 微信要求第一次出声必须由点击触发
+function unlockSpeech(){ try{ PL.src="a/silence.mp3"; const p=PL.play(); p&&p.catch(()=>{}); }catch(e){} try{pickVoice();const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){} }
+const TXT={
+ ctx:"先记录一下今天的状态。请回答下面四个问题。",
+ learnIntro:"请记住五个词。我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。",
+ digitsF:"记住这串数字。数字会一个一个出现。看完后，按同样的顺序点出来。",
+ digitsB:"现在倒着记数字。看完后，请倒过来点。比如看到一，二，三，就点三，二，一。",
+ kpF:"请按同样的顺序点数字。", kpB:"请按倒过来的顺序点数字。",
+ vigil:t=>`看到${t}就点按钮。数字会一个一个出现。每次看到${t}，就点一下下面的大按钮。看到别的数字，不要点。`,
+ serial0:n=>`从${n}开始，每次减去七。${n}减七等于多少？`, serialN:"再减去七呢？",
+ trail:"请按顺序点圆圈。数字和天干交替：一，甲，二，乙，三，丙。从一开始，到戊结束。",
+ clock:t=>"把时钟拨到"+t, shape:"哪一个和上面的图形一样？只是转了个方向，不是翻面。",
+ naming:"这是什么？", sentIntro:"请仔细看这句话。之后请从四个很像的句子里，找出它。", sentQ:"刚才是哪一句？",
+ similar:(a,b)=>`${a}和${b}有什么共同点？`, recall:"开头记的五个词是哪些？请点出来。", done:"完成了，谢谢你。"};
+const ORIENT_Q=["现在是哪一年？","现在是几月？","今天是几号？","今天是星期几？","你现在在哪个城市？","你现在在哪个省？","你现在在什么地方？"];
+function allTexts(){ // 生成语音文件用
+  const o=new Set(Object.values(TXT).filter(v=>typeof v==="string")); ORIENT_Q.forEach(x=>o.add(x));
+  for(let d=0;d<10;d++)o.add(String(d));
+  WORDS.forEach(w=>{w.forEach(x=>o.add(x));o.add(w.join("，"))});
+  TARGET_DIGIT.forEach(t=>o.add(TXT.vigil(t))); SERIAL_START.forEach(n=>o.add(TXT.serial0(n)));
+  CLOCK_TIMES.forEach(([h,m])=>o.add(TXT.clock(`${h} 点 ${m} 分`)));
+  SENTENCES.forEach(x=>o.add(x[0])); SIMILAR.forEach(([a,b])=>o.add(TXT.similar(a,b)));
+  return [...o].map(t=>[vhash(t),t]);
+}
 const sayBtn=t=>`<button class="say" onclick="speak(${JSON.stringify(t).replace(/"/g,"&quot;")})">🔊 朗读</button>`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -123,6 +154,7 @@ const WEEK=["星期日","星期一","星期二","星期三","星期四","星期�
 
 /* ============ 状态 ============ */
 let S, H, T; // settings, history, today's run
+document.addEventListener("click",e=>{if(!window.__spk&&e.target.closest("button")){window.__spk=1;unlockSpeech()}},true);
 function boot(){ S=load(KEY_SET,null); H=load(KEY_HIS,[]); S?home():setup(); }
 
 /* ============ 首次设置 ============ */
@@ -151,10 +183,18 @@ function home(){
   <button class="btn" id="start">${done?"重新做今天的小测":"开始今天的小测"}</button>
   ${H.length?`<button class="btn ghost" id="trend">查看我的记录</button>`:""}
   <div class="card small"><b>做之前请注意</b><br>· 找一个安静的地方，把声音打开，戴好眼镜或助听器<br>· 不要看日历、手机时间，也不要用纸笔记<br>· 家人可以陪在旁边，但请不要提示答案</div>
-  <p class="foot">本小测用于在家记录变化，不能诊断阿尔茨海默病或任何疾病。<br>分数偏低可能有很多原因，如睡眠、情绪、身体不适或药物。如有担心，请咨询医生。<br><a href="#" id="reset" class="muted">修改设置</a></p>`;
+  <p class="foot">本小测用于在家记录变化，不能诊断阿尔茨海默病或任何疾病。<br>分数偏低可能有很多原因，如睡眠、情绪、身体不适或药物。如有担心，请咨询医生。<br><a href="#" id="reset" class="muted">修改设置</a>　·　<a href="#" id="wipe" class="muted">清空所有记录</a></p>`;
   $app.querySelector("#start").onclick=startRun;
   if(H.length) $app.querySelector("#trend").onclick=()=>trend();
   $app.querySelector("#reset").onclick=e=>{e.preventDefault();setup()};
+  $app.querySelector("#wipe").onclick=e=>{e.preventDefault();
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9;padding:20px";
+    box.innerHTML=`<div class="card" style="max-width:420px;width:100%"><h2>清空所有记录？</h2><p>所有的分数、历史和设置都会删除，<b>不能恢复</b>。之后会从第一次设置开始。</p><button class="btn" id="w-yes" style="background:#b5683d">确认清空</button><button class="btn ghost" id="w-no">取消</button></div>`;
+    document.body.appendChild(box);
+    box.querySelector("#w-no").onclick=()=>box.remove();
+    box.querySelector("#w-yes").onclick=()=>{try{localStorage.removeItem(KEY_SET);localStorage.removeItem(KEY_HIS)}catch(e){};location.reload()};
+  };
 }
 
 /* ============ 测试流程 ============ */
@@ -169,7 +209,7 @@ function next(){ const name=STEPS[T.step++]; STEP[name](); }
 function frame(title,body,sub){
   // 第几部分：状态记录不算；sub 是本部分内的进度（0~1）
   const n=STEPS.length-2, i=Math.min(n,Math.max(0,T.step-1)), done=Math.max(0,i-1)+(sub||0);
-  $app.innerHTML=`<div class="top"><span>${title}</span><span>${i?`第 ${i} 部分，共 ${n} 部分`:"准备"}</span></div><div class="prog"><i style="width:${done/n*100}%"></i></div>${body}`;
+  $app.innerHTML=`<div class="top"><span>${title}</span><span>${i?`第 ${i} 部分，共 ${n} 部分`:"准备"}</span></div><div class="prog"><i style="width:${done/n*100}%"></i></div>${body}<button class="btn ghost noprint" style="margin-top:40px;font-size:17px;padding:10px;border-width:1px" onclick="askRestart()">重新开始</button>`;
 }
 function choice(container,opts,cls,onPick){
   container.innerHTML=`<div class="opts ${cls||""}">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>`;
@@ -177,6 +217,14 @@ function choice(container,opts,cls,onPick){
 }
 
 const STEP={};
+function askRestart(){
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9;padding:20px";
+  box.innerHTML=`<div class="card" style="max-width:420px;width:100%"><h2>要从头重新做吗？</h2><p>今天这一次做到一半的内容不会保存。</p><button class="btn" id="rs-yes">从头重新做</button><button class="btn ghost" id="rs-no">继续做</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector("#rs-no").onclick=()=>box.remove();
+  box.querySelector("#rs-yes").onclick=()=>{try{speechSynthesis.cancel()}catch(e){};location.reload()};
+}
 const miss=(sec,q,yours,ans)=>T.rev.push({sec,q,yours,ans});
 /* 大按钮数字键盘（不用打字） */
 function keypad(box,onDone,maxLen){
@@ -190,7 +238,7 @@ function keypad(box,onDone,maxLen){
 /* 0 状态记录 */
 STEP.context=()=>{
   const qs=[["昨晚睡得怎么样？",["好","一般","不好"],"sleep"],["今天心情怎么样？",["好","一般","低落"],"mood"],["今天身体有不舒服吗？",["没有","有一点","明显不舒服"],"ill"],["最近一周换过药吗？",["没有","有"],"med"]];
-  frame("今天的状态",`<h2>先记录一下今天的状态</h2><p class="small muted">这能帮助解释分数的起伏，不计分。</p><div id="qs"></div><button class="btn" id="ok" disabled>下一步</button>`);
+  frame("今天的状态",`<h2>先记录一下今天的状态 ${say(TXT.ctx)}</h2><p class="small muted">这能帮助解释分数的起伏，不计分。</p><div id="qs"></div><button class="btn" id="ok" disabled>下一步</button>`);
   const box=$app.querySelector("#qs");
   box.innerHTML=qs.map((q,k)=>`<div class="card"><p>${q[0]}</p><div id="c${k}"></div></div>`).join("");
   qs.forEach((q,k)=>choice(box.querySelector("#c"+k),q[1],q[1].length===2?"two":"three",i=>{T.ctx[q[2]]=i;$app.querySelector("#ok").disabled=Object.keys(T.ctx).length<qs.length}));
@@ -202,17 +250,17 @@ STEP.orient=()=>{
   const now=new Date(), r=T.r, y=now.getFullYear();
   const cityOpts=S.city in PROVINCE?shuffle([S.city,...shuffle(PROV_ALL.filter(c=>c!==S.city),r).slice(0,3)],r):shuffle([S.city,...shuffle(CITIES.filter(c=>c!==S.city&&!(c in PROVINCE)&&!(PROVINCE[S.city]||[]).includes(c)&&!Object.keys(PROVINCE).some(pv=>PROVINCE[pv].includes(S.city)&&pv===c)),r).slice(0,3)],r);
   const Q=[
-    ["现在是哪一年？",shuffle([y-2,y-1,y,y+1].map(String),r),String(y),"two"],
-    ["现在是几月？",Array.from({length:12},(_,i)=>`${i+1}月`),`${now.getMonth()+1}月`,"three"],
-    ["今天是几号？",(()=>{const d=now.getDate(),dim=new Date(y,now.getMonth()+1,0).getDate();let a=[d];for(const o of [-3,-2,-1,1,2,3,4,-4])if(a.length<6&&d+o>=1&&d+o<=dim)a.push(d+o);return a.sort((x,z)=>x-z).map(n=>n+"号")})(),now.getDate()+"号","three"],
-    ["今天是星期几？",WEEK.slice(1).concat(WEEK[0]),WEEK[now.getDay()],"two"],
-    [S.city in PROVINCE?"你现在在哪个省？":"你现在在哪个城市？",cityOpts,S.city,"two"],
-    ["你现在在什么地方？",PLACES,"__place","two"]];
+    [ORIENT_Q[0],shuffle([y-2,y-1,y,y+1].map(String),r),String(y),"two"],
+    [ORIENT_Q[1],Array.from({length:12},(_,i)=>`${i+1}月`),`${now.getMonth()+1}月`,"three"],
+    [ORIENT_Q[2],(()=>{const d=now.getDate(),dim=new Date(y,now.getMonth()+1,0).getDate();let a=[d];for(const o of [-3,-2,-1,1,2,3,4,-4])if(a.length<6&&d+o>=1&&d+o<=dim)a.push(d+o);return a.sort((x,z)=>x-z).map(n=>n+"号")})(),now.getDate()+"号","three"],
+    [ORIENT_Q[3],WEEK.slice(1).concat(WEEK[0]),WEEK[now.getDay()],"two"],
+    [S.city in PROVINCE?ORIENT_Q[5]:ORIENT_Q[4],cityOpts,S.city,"two"],
+    [ORIENT_Q[6],PLACES,"__place","two"]];
   let k=0, pts=0;
   const ask=()=>{
     if(k>=Q.length){T.sc.orient=pts;return next();}
     const [q,opts,ans,cls]=Q[k];
-    frame("时间和地点",`<h2>${q} ${sayBtn(q)}</h2>${k<4?`<p class="small muted">不要看日历或手机上的时间。</p>`:""}<div id="o"></div><button class="btn" id="ok" disabled>下一题</button>`,k/Q.length);
+    frame("时间和地点",`<h2>${q} ${say(q)}</h2>${k<4?`<p class="small muted">不要看日历或手机上的时间。</p>`:""}<div id="o"></div><button class="btn" id="ok" disabled>下一题</button>`,k/Q.length);
     let pick=null;
     if(opts==="num"){
       $app.querySelector("#o").innerHTML=`<input class="txt" id="n" type="number" inputmode="numeric" min="1" max="31" placeholder="输入数字，例如 15">`;
@@ -230,7 +278,7 @@ STEP.orient=()=>{
 /* 2 记五个词 */
 STEP.learn=async()=>{
   const w=WORDS[T.form];
-  frame("记住五个词",`<h2>请记住这五个词</h2><p>我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。</p><button class="btn" id="go">我准备好了</button>`);
+  frame("记住五个词",`<h2>请记住这五个词 ${say(TXT.learnIntro)}</h2><p>我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。</p><button class="btn" id="go">我准备好了</button>`);
   $app.querySelector("#go").onclick=async()=>{
     for(const x of w){ frame("记住五个词",`<p class="muted">第 1 遍</p><div class="word">${x}</div>`); speak(x); await sleep(2000); }
     frame("记住五个词",`<p class="muted">第 2 遍，五个词一起看，再读一遍</p><div class="word" style="font-size:34px;letter-spacing:3px">${w.join("　")}</div><button class="btn" id="ok">记住了</button>`);
@@ -245,10 +293,10 @@ STEP.digits=()=>{
   const r=T.r, gen=n=>{let s=[];while(s.length<n){const d=Math.floor(r()*9)+1;if(!s.includes(d)&&(!s.length||Math.abs(d-s[s.length-1])!==1))s.push(d)}return s};
   const fwd=gen(5), bwd=gen(3); let pts=0;
   const run=async(seq,backward)=>{
-    frame("数字记忆",`<h2>${backward?"倒着记数字":"记住这串数字"}</h2><p>${backward?"数字一个一个出现。看完后，请<b>倒过来</b>输入。例如看到 1-2-3，就输入 3-2-1。":"数字一个一个出现。看完后，按<b>同样的顺序</b>输入。"}</p><button class="btn" id="go">开始</button>`);
+    frame("数字记忆",`<h2>${backward?"倒着记数字":"记住这串数字"} ${say(backward?TXT.digitsB:TXT.digitsF)}</h2><p>${backward?"数字一个一个出现。看完后，请<b>倒过来</b>输入。例如看到 1-2-3，就输入 3-2-1。":"数字一个一个出现。看完后，按<b>同样的顺序</b>输入。"}</p><button class="btn" id="go">开始</button>`);
     await new Promise(res=>$app.querySelector("#go").onclick=res);
     for(const d of seq){frame("数字记忆",`<div class="big">${d}</div>`);speak(String(d));await sleep(1000);frame("数字记忆",`<div class="big"></div>`);await sleep(150);}
-    frame("数字记忆",`<h2>请按${backward?"<b>倒过来</b>的":"同样的"}顺序点数字</h2><div id="kp"></div>`);
+    frame("数字记忆",`<h2>请按${backward?"<b>倒过来</b>的":"同样的"}顺序点数字 ${say(backward?TXT.kpB:TXT.kpF)}</h2><div id="kp"></div>`);
     const got=await new Promise(res=>keypad($app.querySelector("#kp"),res,seq.length+2));
     const want=(backward?[...seq].reverse():seq).join("");
     if(got===want) pts++; else miss("数字记忆",(backward?"倒着说出 ":"顺着说出 ")+seq.join("-"),got.split("").join("-"),want.split("").join("-"));
@@ -261,7 +309,7 @@ STEP.vigil=()=>{
   const r=T.r, tgt=TARGET_DIGIT[T.form];
   const pos=[]; for(const i of shuffle([...Array(28).keys()].map(i=>i+1),r)){ if(pos.length>=10) break; if(pos.every(q=>Math.abs(q-i)>1)) pos.push(i); }
   const seq=[]; for(let k=0;k<30;k++){ if(pos.includes(k)){seq.push(tgt);continue} let d; do{d=Math.floor(r()*9)+1}while(d===tgt||d===seq[k-1]); seq.push(d); }
-  frame("找数字",`<h2>看到 ${tgt} 就点按钮</h2><p>数字会一个一个出现，共 30 个。每次看到 <b>${tgt}</b>，就点一下下面的大按钮。看到别的数字，不要点。</p><button class="btn" id="go">开始</button>`);
+  frame("找数字",`<h2>看到 ${tgt} 就点按钮 ${say(TXT.vigil(tgt))}</h2><p>数字会一个一个出现，共 30 个。每次看到 <b>${tgt}</b>，就点一下下面的大按钮。看到别的数字，不要点。</p><button class="btn" id="go">开始</button>`);
   $app.querySelector("#go").onclick=async()=>{
     let extra=0, cur=-1; const hit=new Array(30).fill(false);
     frame("找数字",`<div class="big" id="d"></div><button class="btn" id="tap" style="padding:40px;font-size:28px">看到 ${tgt} 就点我</button>`);
@@ -286,7 +334,7 @@ STEP.serial=()=>{
       T.sc.serial=ok>=4?3:ok>=2?2:ok===1?1:0; return next();
     }
     const c=prev-7, opts=shuffle([c,c+1,c-1,c+10].map(String),r);
-    frame("连续减 7",`<h2>${ans.length===0?`${start} 减 7 等于多少？`:`你选的是 ${prev}。再减去 7 呢？`}</h2><p class="small muted">第 ${ans.length+1} 个，共 5 个，请心算</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,ans.length/5);
+    frame("连续减 7",`<h2>${ans.length===0?`${start} 减 7 等于多少？`:`你选的是 ${prev}。再减去 7 呢？`} ${say(ans.length===0?TXT.serial0(start):TXT.serialN)}</h2><p class="small muted">第 ${ans.length+1} 个，共 5 个，请心算</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,ans.length/5);
     let pick=null; choice($app.querySelector("#o"),opts,"two",i=>{pick=+opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{ans.push(pick);ask()};
   };
@@ -298,7 +346,7 @@ STEP.trail=()=>{
   const labels=["1","甲","2","乙","3","丙","4","丁","5","戊"], r=rng(1000+T.form*37);
   const W=340,Hh=380,pts=[];
   while(pts.length<10){const p=[35+r()*(W-70),35+r()*(Hh-70)];if(pts.every(q=>Math.hypot(q[0]-p[0],q[1]-p[1])>78))pts.push(p);}
-  frame("连线",`<h2>按顺序点圆圈</h2><p>数字和天干交替：<b>1 → 甲 → 2 → 乙 → 3 → 丙 …</b>，从 1 开始，到 戊 结束。点错了没关系，接着点对的那个。</p><svg id="sv" viewBox="0 0 ${W} ${Hh}" style="width:100%;background:#fff;border-radius:16px;border:1px solid var(--line)"></svg><p class="small muted" id="msg"></p>`);
+  frame("连线",`<h2>按顺序点圆圈 ${say(TXT.trail)}</h2><p>数字和天干交替：<b>1 → 甲 → 2 → 乙 → 3 → 丙 …</b>，从 1 开始，到 戊 结束。点错了没关系，接着点对的那个。</p><svg id="sv" viewBox="0 0 ${W} ${Hh}" style="width:100%;background:#fff;border-radius:16px;border:1px solid var(--line)"></svg><p class="small muted" id="msg"></p>`);
   const sv=$app.querySelector("#sv"); let k=0, wrong=0; const t0=Date.now();
   const draw=()=>{
     let s="";
@@ -315,7 +363,7 @@ STEP.clock=()=>{
   const [hh,mm]=CLOCK_TIMES[T.form];
   const txt=`${hh} 点 ${mm} 分`;
   let ang={h:0,m:0}, active="m";
-  frame("时钟",`<h2>把时钟拨到 ${txt} ${sayBtn("把时钟拨到"+txt)}</h2><p class="small">先选要拨的指针，再在表盘上点或拖动。<b>长的是分针，短的是时针。</b></p>
+  frame("时钟",`<h2>把时钟拨到 ${txt} ${say(TXT.clock(txt))}</h2><p class="small">先选要拨的指针，再在表盘上点或拖动。<b>长的是分针，短的是时针。</b></p>
   <div class="opts two"><button class="opt sel" data-h="m">拨分针（长）</button><button class="opt" data-h="h">拨时针（短）</button></div>
   <svg id="ck" viewBox="0 0 300 300" style="width:100%;max-width:340px;display:block;margin:14px auto"></svg><button class="btn" id="ok">拨好了</button>`);
   const ck=$app.querySelector("#ck");
@@ -363,7 +411,7 @@ STEP.shape=()=>{
   }
   const opts=shuffle([{c:correct,ok:1},{c:m[1],ok:0},{c:m[2],ok:0},{c:rots(alt)[2],ok:0}],r);
   const svgOf=c=>{const n=normz(c),w=Math.max(...n.map(p=>p[0]))+1,h=Math.max(...n.map(p=>p[1]))+1,u=Math.min(110/Math.max(w,h),32);return `<svg viewBox="0 0 ${w*u+8} ${h*u+8}" style="height:110px;max-width:100%">${n.map(([x,y])=>`<rect x="${x*u+4}" y="${y*u+4}" width="${u}" height="${u}" fill="#9cc7bd" stroke="#23302c" stroke-width="2"/>`).join("")}</svg>`};
-  frame("图形",`<h2>哪一个和上面的图形一样？</h2><p class="small">只是转了个方向，不是翻面，也没有少块。</p><div style="text-align:center;padding:10px;background:#fff;border-radius:16px">${svgOf(cells)}</div><div class="grid" id="g" style="margin-top:14px"></div><button class="btn" id="ok" disabled>确定</button>`);
+  frame("图形",`<h2>哪一个和上面的图形一样？ ${say(TXT.shape)}</h2><p class="small">只是转了个方向，不是翻面，也没有少块。</p><div style="text-align:center;padding:10px;background:#fff;border-radius:16px">${svgOf(cells)}</div><div class="grid" id="g" style="margin-top:14px"></div><button class="btn" id="ok" disabled>确定</button>`);
   const g=$app.querySelector("#g"); let pick=null;
   g.innerHTML=opts.map((o,i)=>`<button class="opt" data-i="${i}" style="padding:10px">${svgOf(o.c)}</button>`).join("");
   g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{pick=+b.dataset.i;g.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));$app.querySelector("#ok").disabled=false});
@@ -377,7 +425,7 @@ STEP.naming=()=>{
     if(k>=3){T.sc.naming=pts;return next();}
     const [name,emo]=items[k], r=T.r;
     const opts=shuffle([name,...shuffle(NAMING.map(n=>n[0]).filter(n=>n!==name).concat(NAME_EXTRA),r).slice(0,5)],r);
-    frame("看图认物",`<h2>这是什么？</h2><div class="emoji">${emo}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`,k/3);
+    frame("看图认物",`<h2>这是什么？ ${say(TXT.naming)}</h2><div class="emoji">${emo}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`,k/3);
     let pick=null; choice($app.querySelector("#o"),opts,"three",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{if(pick===name)pts++;else miss("看图认物",`这是什么？${emo}`,pick,name);k++;ask()};
   };
@@ -390,11 +438,11 @@ STEP.sentence=()=>{
   const ask=async()=>{
     if(k>=2){T.sc.sentence=pts;return next();}
     const s=items[k];
-    frame("记句子",`<h2>请仔细看这句话</h2><p class="muted small">它会显示 6 秒，之后请从四个很像的句子里找出它。</p><button class="btn" id="go">开始</button>`);
+    frame("记句子",`<h2>请仔细看这句话 ${say(TXT.sentIntro)}</h2><p class="muted small">它会显示 6 秒，之后请从四个很像的句子里找出它。</p><button class="btn" id="go">开始</button>`);
     await new Promise(res=>$app.querySelector("#go").onclick=res);
     frame("记句子",`<div class="word" style="font-size:28px;letter-spacing:1px;line-height:1.6">${s[0]}</div>`); speak(s[0]); await sleep(6000);
     const opts=shuffle(s,T.r);
-    frame("记句子",`<h2>刚才是哪一句？</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,(k+.5)/2);
+    frame("记句子",`<h2>刚才是哪一句？ ${say(TXT.sentQ)}</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,(k+.5)/2);
     let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{if(pick===s[0])pts++;else miss("记句子","刚才是哪一句",pick,s[0]);k++;ask()};
   };
@@ -407,7 +455,7 @@ STEP.similar=()=>{
   const ask=()=>{
     if(k>=2){T.sc.similar=pts;return next();}
     const [a,b,o]=items[k], opts=shuffle(o,T.r);
-    frame("找共同点",`<h2>「${a}」和「${b}」有什么共同点？ ${sayBtn(a+"和"+b+"有什么共同点")}</h2><p class="small muted">选最恰当的一个。</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,k/2);
+    frame("找共同点",`<h2>「${a}」和「${b}」有什么共同点？ ${say(TXT.similar(a,b))}</h2><p class="small muted">选最恰当的一个。</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,k/2);
     let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{if(pick===o[0])pts++;else miss("找共同点",`${a}和${b}`,pick,o[0]);k++;ask()};
   };
@@ -419,7 +467,7 @@ STEP.recall=()=>{
   const w=WORDS[T.form], r=T.r;
   const dist=[0,1,2,3,4].flatMap(c=>shuffle(WORD_POOL.slice(c*5,c*5+5),r).slice(0,2));
   const grid=shuffle([...w,...dist],r); const sel=new Set();
-  frame("回忆五个词",`<h2>开头记的五个词是哪些？ ${sayBtn("开头记的五个词是哪些？请点出来")}</h2><p class="small">请点出 <b>5 个</b>。再点一次可以取消。</p><div id="g"></div><button class="btn" id="ok" disabled>选好了（0 / 5）</button>`);
+  frame("回忆五个词",`<h2>开头记的五个词是哪些？ ${say(TXT.recall)}</h2><p class="small">请点出 <b>5 个</b>。再点一次可以取消。</p><div id="g"></div><button class="btn" id="ok" disabled>选好了（0 / 5）</button>`);
   const g=$app.querySelector("#g"), ok=$app.querySelector("#ok");
   g.innerHTML=`<div class="opts three">${grid.map((x,i)=>`<button class="opt" data-i="${i}">${x}</button>`).join("")}</div>`;
   g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(sel.has(i))sel.delete(i); else if(sel.size<5)sel.add(i); b.classList.toggle("sel",sel.has(i)); ok.disabled=sel.size!==5; ok.textContent=`选好了（${sel.size} / 5）`;});
@@ -477,7 +525,7 @@ function chart(){
 function trend(justDone){
   const last=H[H.length-1], an=analyse();
   const recent=H.slice(-7), avgDom=k=>recent.reduce((a,h)=>a+h.dom[k],0)/recent.length;
-  $app.innerHTML=`${justDone?`<h1>完成了，谢谢你</h1><div class="card"><div class="score">${last.total}<small> / ${MAX}</small></div><p class="muted" style="text-align:center">今天的结果已保存。${last.practice?"第一次是练习，不计入你的平常水平。":""}</p></div>`:`<h1>我的记录</h1>`}
+  $app.innerHTML=`${justDone?(setTimeout(()=>speak(TXT.done),150),""):""}${justDone?`<h1>完成了，谢谢你</h1><div class="card"><div class="score">${last.total}<small> / ${MAX}</small></div><p class="muted" style="text-align:center">今天的结果已保存。${last.practice?"第一次是练习，不计入你的平常水平。":""}</p></div>`:`<h1>我的记录</h1>`}
   ${justDone?`<div class="card"><b>今天的回顾</b>${last.rev.length?last.rev.map(x=>`<div style="border-top:1px solid var(--line);padding:10px 0 4px;margin-top:8px"><div class="small muted">${x.sec}</div><div>${x.q}</div><div class="small">你的答案：<span style="color:var(--warn)">${x.yours||"（没选）"}</span></div><div class="small">正确答案：<span style="color:var(--accent)"><b>${x.ans}</b></span></div></div>`).join(""):`<p style="margin-top:8px">今天全部答对了，很棒！</p>`}</div>`:""}
   ${!an.ready?`<div class="card small">再做 ${Math.max(0,7-an.realN)} 次，就能算出你的“平常水平”，之后会和它比较变化。</div>`:""}
   ${an.alerts.map(a=>`<div class="card alert"><h3>${a[0]}</h3><p>${a[1]}</p></div>`).join("")}
