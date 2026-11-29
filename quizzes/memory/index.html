@@ -115,7 +115,9 @@ const SIMILAR=[ // 第一个选项为正确答案（抽象类别）
 const SHAPES=[ // 不对称的方块图形（镜像后不能靠旋转重合）
  [[1,0],[2,0],[0,1],[1,1],[1,2]],[[0,0],[0,1],[0,2],[0,3],[1,3]],[[1,0],[1,1],[0,2],[1,2],[0,3]],
  [[0,0],[1,0],[0,1],[1,1],[0,2]],[[1,0],[0,1],[1,1],[1,2],[1,3]],[[0,0],[1,0],[1,1],[1,2],[2,2],[2,1]],[[0,0],[1,0],[1,1],[2,1],[2,2],[3,2]]];
-const CITIES=["北京","上海","广州","深圳","成都","杭州","南京","武汉","西安","天津","重庆","沈阳","郑州","济南","长沙","苏黎世"];
+const CITIES=["北京","上海","广州","深圳","成都","杭州","南京","武汉","西安","天津","重庆","沈阳","郑州","济南","长沙","广东","海南","苏黎世"];
+const PROVINCE={"广东":["广州","深圳"],"海南":[]};
+const PROV_ALL=["广东","海南","四川","浙江","江苏","湖北","山东","福建","湖南","河南","云南","广西"];
 const PLACES=["家里","亲戚家","医院","养老院","其他地方"];
 const WEEK=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
 
@@ -126,9 +128,9 @@ function boot(){ S=load(KEY_SET,null); H=load(KEY_HIS,[]); S?home():setup(); }
 /* ============ 首次设置 ============ */
 function setup(){
   const sel={edu:null};
-  $app.innerHTML=`<h1>每日记忆小测</h1><p class="muted">每天花 10 分钟做一次，记录记忆和思维的变化。先做一个简单设置，只需一次。</p>
-  <div class="card"><p><b>你住在哪个城市？</b></p><div class="opts three" id="cityOpts">${CITIES.slice(0,15).map(c=>`<button class="opt" data-c="${c}">${c}</button>`).join("")}</div>
-  <input class="txt" id="cityIn" placeholder="不在上面？直接写城市名"></div>
+  $app.innerHTML=`<h1>每日记忆小测</h1><p class="muted">每天花几分钟做一次，记录记忆和思维的变化。先做一个简单设置，只需一次。</p>
+  <div class="card"><p><b>你住在哪个城市或省份？</b></p><div class="opts three" id="cityOpts">${CITIES.map(c=>`<button class="opt" data-c="${c}">${c}</button>`).join("")}</div>
+  <input class="txt" id="cityIn" placeholder="不在上面？直接写城市或省份"></div>
   <div class="card"><p><b>你上学一共多少年？</b><br><span class="small muted">从小学算起，包括中学、大学</span></p>
   <div class="opts two"><button class="opt" data-e="1">12 年或更少</button><button class="opt" data-e="0">12 年以上</button></div></div>
   <button class="btn" id="go" disabled>保存，开始使用</button>
@@ -197,13 +199,13 @@ STEP.context=()=>{
 /* 1 定向 6 分 */
 STEP.orient=()=>{
   const now=new Date(), r=T.r, y=now.getFullYear();
-  const cityOpts=shuffle([S.city,...shuffle(CITIES.filter(c=>c!==S.city),r).slice(0,3)],r);
+  const cityOpts=S.city in PROVINCE?shuffle([S.city,...shuffle(PROV_ALL.filter(c=>c!==S.city),r).slice(0,3)],r):shuffle([S.city,...shuffle(CITIES.filter(c=>c!==S.city&&!(c in PROVINCE)&&!(PROVINCE[S.city]||[]).includes(c)&&!Object.keys(PROVINCE).some(pv=>PROVINCE[pv].includes(S.city)&&pv===c)),r).slice(0,3)],r);
   const Q=[
     ["现在是哪一年？",shuffle([y-2,y-1,y,y+1].map(String),r),String(y),"two"],
     ["现在是几月？",Array.from({length:12},(_,i)=>`${i+1}月`),`${now.getMonth()+1}月`,"three"],
     ["今天是几号？",(()=>{const d=now.getDate(),dim=new Date(y,now.getMonth()+1,0).getDate();let a=[d];for(const o of [-3,-2,-1,1,2,3,4,-4])if(a.length<6&&d+o>=1&&d+o<=dim)a.push(d+o);return a.sort((x,z)=>x-z).map(n=>n+"号")})(),now.getDate()+"号","three"],
     ["今天是星期几？",WEEK.slice(1).concat(WEEK[0]),WEEK[now.getDay()],"two"],
-    ["你现在在哪个城市？",cityOpts,S.city,"two"],
+    [S.city in PROVINCE?"你现在在哪个省？":"你现在在哪个城市？",cityOpts,S.city,"two"],
     ["你现在在什么地方？",PLACES,"__place","two"]];
   let k=0, pts=0;
   const ask=()=>{
