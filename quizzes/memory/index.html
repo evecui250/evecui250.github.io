@@ -107,18 +107,18 @@ function unlockSpeech(){ try{ PL.src="a/silence.mp3"; const p=PL.play(); p&&p.ca
 const TXT={
  learnAgainA:"正确的三个词是", learnAgainB:"请再记一遍，等一会儿还会问你。",
  ctx:"先记录一下今天的状态。请回答下面四个问题。",
- learnCheck:"刚才的三个词是哪些？请点出来。",
+ learnCheck:"刚才的三个词是哪些？",
  learnAgain:w=>"正确的三个词是："+w.join("，")+"。请再记一遍，等一会儿还会问你。",
  learnIntro:"请记住三个词。我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。",
  digitsF:"记住这串数字。数字会一个一个出现。看完后，按同样的顺序点出来。",
  digitsB:"现在倒着记数字。看完后，请倒过来点。比如看到一，二，三，就点三，二，一。",
- kpF:"请按同样的顺序点数字。", kpB:"请按倒过来的顺序点数字。",
+ kpF:"按顺序点出数字。", kpB:"倒过来点出数字。",
  vigil:t=>`看到${t}就点按钮。数字会一个一个出现。每次看到${t}，就点一下下面的大按钮。看到别的数字，不要点。`,
  serial0:n=>`从${n}开始，每次减去七。${n}减七等于多少？`, serialN:"再减去七呢？",
  trail:"请按顺序点圆圈。数字和天干交替：一，甲，二，乙，三，丙。从一开始，到戊结束。",
  clock:t=>"把时钟拨到"+t, shape:"哪一个和上面的图形一样？只是转了个方向，不是翻面。",
- naming:"这是什么？", sentIntro:"请仔细看这句话。之后请从四个很像的句子里，找出它。", sentQ:"刚才是哪一句？",
- similar:(a,b)=>`${a}和${b}有什么共同点？`, recall:"开头记的三个词是哪些？请点出来。", done:"完成了，谢谢你。"};
+ naming:"这是什么？", sentIntro:"请仔细看这句话，等一下要从四句话里找出它。", sentQ:"刚才是哪一句？",
+ similar:(a,b)=>`${a}和${b}有什么共同点？`, recall:"开头的三个词是哪些？", done:"完成了，谢谢你。"};
 const NUM_ZH="一二三四五";
 const OPT_TEXTS=()=>{const y=new Date().getFullYear(),a=[];for(let i=y-3;i<=y+4;i++)a.push(String(i));for(let i=1;i<=12;i++)a.push(i+"月");for(let i=1;i<=31;i++)a.push(i+"号");
   return a.concat(WEEK,CITIES,PROV_ALL,PLACES,["好","一般","不好","低落","没有","有一点","明显不舒服","有"])};
@@ -363,7 +363,7 @@ STEP.learn=async()=>{
 // 从格子里点出 n 个词
 function pickWords(title,q,grid,onDone,n=3){
   const sel=new Set();
-  frame(title,`<h2>${q.replace(/。$/,"")} ${say(q)}</h2><p class="small muted">点出 ${n} 个，再点一次可取消</p><div id="g"></div><button class="btn" id="ok" disabled>选好了（0 / ${n}）</button>`);
+  frame(title,`<h2>${q.replace(/[。？]$/,"")}？ ${sayBtn(q)}</h2><p class="small muted">点出 ${n} 个，再点一次可取消</p><div id="g"></div><button class="btn" id="ok" disabled>选好了（0 / ${n}）</button>`);
   const g=$app.querySelector("#g"), ok=$app.querySelector("#ok");
   g.innerHTML=`<div class="opts three">${grid.map((x,i)=>`<button class="opt" data-i="${i}">${x}</button>`).join("")}</div>`;
   g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(sel.has(i))sel.delete(i); else if(sel.size<n)sel.add(i); b.classList.toggle("sel",sel.has(i)); ok.disabled=sel.size!==n; ok.textContent=`选好了（${sel.size} / ${n}）`;});
@@ -378,7 +378,7 @@ STEP.digits=()=>{
     frame("数字记忆",`<h2>${backward?"倒着记数字":"记住这串数字"} ${say(backward?TXT.digitsB:TXT.digitsF)}</h2><p class="muted">${backward?"看完后<b>倒过来</b>点。比如 1-2-3，就点 3-2-1。":"看完后按<b>同样的顺序</b>点出来。"}</p><button class="btn" id="go">开始</button>`);
     await new Promise(res=>$app.querySelector("#go").onclick=res);
     for(const d of seq){frame("数字记忆",`<div class="big">${d}</div>`);await speakWait(String(d),1100,2500);frame("数字记忆",`<div class="big"></div>`);await sleep(250);}
-    frame("数字记忆",`<h2>请按${backward?"<b>倒过来</b>的":"同样的"}顺序点数字 ${say(backward?TXT.kpB:TXT.kpF)}</h2><div id="kp"></div>`);
+    frame("数字记忆",`<h2>请按${backward?"<b>倒过来</b>的":"同样的"}顺序点数字 ${sayBtn(backward?TXT.kpB:TXT.kpF)}</h2><div id="kp"></div>`);
     const got=await new Promise(res=>keypad($app.querySelector("#kp"),res,seq.length+2));
     const want=(backward?[...seq].reverse():seq).join("");
     if(got===want) pts++; else miss("数字记忆",(backward?"倒着说出 ":"顺着说出 ")+seq.join("-"),got.split("").join("-"),want.split("").join("-"));
@@ -525,7 +525,7 @@ STEP.sentence=()=>{
     await new Promise(res=>$app.querySelector("#go").onclick=res);
     frame("记句子",`<div class="word" style="font-size:28px;letter-spacing:1px;line-height:1.6">${s[0]}</div>`); await speakWait(s[0],6000,9000);
     const opts=shuffle(s,T.r);
-    frame("记句子",`<h2>刚才是哪一句？ ${say(TXT.sentQ)}</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,(k+.5)/2);
+    frame("记句子",`<h2>刚才是哪一句？ ${sayBtn(TXT.sentQ)}</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,(k+.5)/2);
     let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{if(pick===s[0])pts++;else miss("记句子","刚才是哪一句",pick,s[0]);k++;ask()};
   };
