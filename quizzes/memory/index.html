@@ -166,9 +166,10 @@ function startRun(){
   next();
 }
 function next(){ const name=STEPS[T.step++]; STEP[name](); }
-function frame(title,body,stepIdx){
-  const n=STEPS.length-2, i=Math.max(0,T.step-2);
-  $app.innerHTML=`<div class="top"><span>${title}</span><span>${Math.min(i,n)} / ${n}</span></div><div class="prog"><i style="width:${Math.min(i,n)/n*100}%"></i></div>${body}`;
+function frame(title,body,sub){
+  // 第几部分：状态记录不算；sub 是本部分内的进度（0~1）
+  const n=STEPS.length-2, i=Math.min(n,Math.max(0,T.step-1)), done=Math.max(0,i-1)+(sub||0);
+  $app.innerHTML=`<div class="top"><span>${title}</span><span>${i?`第 ${i} 部分，共 ${n} 部分`:"准备"}</span></div><div class="prog"><i style="width:${done/n*100}%"></i></div>${body}`;
 }
 function choice(container,opts,cls,onPick){
   container.innerHTML=`<div class="opts ${cls||""}">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>`;
@@ -211,7 +212,7 @@ STEP.orient=()=>{
   const ask=()=>{
     if(k>=Q.length){T.sc.orient=pts;return next();}
     const [q,opts,ans,cls]=Q[k];
-    frame("今天和这里",`<h2>${q} ${sayBtn(q)}</h2><p class="small muted">不要看日历或手机上的时间。</p><div id="o"></div><button class="btn" id="ok" disabled>下一题</button>`);
+    frame("时间和地点",`<h2>${q} ${sayBtn(q)}</h2>${k<4?`<p class="small muted">不要看日历或手机上的时间。</p>`:""}<div id="o"></div><button class="btn" id="ok" disabled>下一题</button>`,k/Q.length);
     let pick=null;
     if(opts==="num"){
       $app.querySelector("#o").innerHTML=`<input class="txt" id="n" type="number" inputmode="numeric" min="1" max="31" placeholder="输入数字，例如 15">`;
@@ -219,7 +220,7 @@ STEP.orient=()=>{
     } else choice($app.querySelector("#o"),opts,cls,i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{
       if(ans==="__place") pts+= (pick!=="其他地方")?1:0;   // 地点无法自动核对，只要选了明确的地点就算对
-      else if(pick===ans) pts++; else miss("今天和这里",q,pick,ans);
+      else if(pick===ans) pts++; else miss("时间和地点",q,pick,ans);
       k++; ask();
     };
   };
@@ -285,7 +286,7 @@ STEP.serial=()=>{
       T.sc.serial=ok>=4?3:ok>=2?2:ok===1?1:0; return next();
     }
     const c=prev-7, opts=shuffle([c,c+1,c-1,c+10].map(String),r);
-    frame("连续减 7",`<h2>${ans.length===0?`${start} 减 7 等于多少？`:`你选的是 ${prev}。再减去 7 呢？`}</h2><p class="small muted">第 ${ans.length+1} 个，共 5 个，请心算</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`);
+    frame("连续减 7",`<h2>${ans.length===0?`${start} 减 7 等于多少？`:`你选的是 ${prev}。再减去 7 呢？`}</h2><p class="small muted">第 ${ans.length+1} 个，共 5 个，请心算</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,ans.length/5);
     let pick=null; choice($app.querySelector("#o"),opts,"two",i=>{pick=+opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{ans.push(pick);ask()};
   };
@@ -376,7 +377,7 @@ STEP.naming=()=>{
     if(k>=3){T.sc.naming=pts;return next();}
     const [name,emo]=items[k], r=T.r;
     const opts=shuffle([name,...shuffle(NAMING.map(n=>n[0]).filter(n=>n!==name).concat(NAME_EXTRA),r).slice(0,5)],r);
-    frame("看图认物",`<h2>这是什么？</h2><div class="emoji">${emo}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`);
+    frame("看图认物",`<h2>这是什么？</h2><div class="emoji">${emo}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`,k/3);
     let pick=null; choice($app.querySelector("#o"),opts,"three",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{if(pick===name)pts++;else miss("看图认物",`这是什么？${emo}`,pick,name);k++;ask()};
   };
@@ -393,7 +394,7 @@ STEP.sentence=()=>{
     await new Promise(res=>$app.querySelector("#go").onclick=res);
     frame("记句子",`<div class="word" style="font-size:28px;letter-spacing:1px;line-height:1.6">${s[0]}</div>`); speak(s[0]); await sleep(6000);
     const opts=shuffle(s,T.r);
-    frame("记句子",`<h2>刚才是哪一句？</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`);
+    frame("记句子",`<h2>刚才是哪一句？</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,(k+.5)/2);
     let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{if(pick===s[0])pts++;else miss("记句子","刚才是哪一句",pick,s[0]);k++;ask()};
   };
@@ -406,7 +407,7 @@ STEP.similar=()=>{
   const ask=()=>{
     if(k>=2){T.sc.similar=pts;return next();}
     const [a,b,o]=items[k], opts=shuffle(o,T.r);
-    frame("找共同点",`<h2>「${a}」和「${b}」有什么共同点？ ${sayBtn(a+"和"+b+"有什么共同点")}</h2><p class="small muted">选最恰当的一个。</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`);
+    frame("找共同点",`<h2>「${a}」和「${b}」有什么共同点？ ${sayBtn(a+"和"+b+"有什么共同点")}</h2><p class="small muted">选最恰当的一个。</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,k/2);
     let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
     $app.querySelector("#ok").onclick=()=>{if(pick===o[0])pts++;else miss("找共同点",`${a}和${b}`,pick,o[0]);k++;ask()};
   };
@@ -441,7 +442,7 @@ STEP.done=()=>{
 };
 
 /* ============ 记录与趋势 ============ */
-const DOM=[["orient","今天和这里",6],["memory","记忆",5],["attention","注意力与计算",6],["visexec","视觉与执行",4],["language","语言",7]];
+const DOM=[["orient","时间和地点",6],["memory","记忆",5],["attention","注意力与计算",6],["visexec","视觉与执行",4],["language","语言",7]];
 function analyse(){
   const real=H.filter(h=>!h.practice);
   const base=real.slice(0,7); const ready=base.length>=7;
@@ -457,7 +458,7 @@ function analyse(){
     if(runM>=14) alerts.push(["最近两周回忆词语的成绩比平时低","近两周记住的词语平均比你最初的水平少 2 个以上。建议在下次看医生时提一下。"]);
   }
   const week=H.filter(h=>(new Date()-new Date(h.date))/864e5<7);
-  if(week.filter(h=>h.sc.orient<=4).length>=3) alerts.push(["这一周有几天答错了日期或地点","最近 7 天里有 3 天以上，在“今天和这里”部分答错了 2 题或更多。建议和家人或医生聊一聊。"]);
+  if(week.filter(h=>h.sc.orient<=4).length>=3) alerts.push(["这一周有几天答错了日期或地点","最近 7 天里有 3 天以上，在“时间和地点”部分答错了 2 题或更多。建议和家人或医生聊一聊。"]);
   return {baseline,ready,alerts,realN:real.length};
 }
 function chart(){
