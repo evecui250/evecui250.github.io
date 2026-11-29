@@ -452,8 +452,8 @@ STEP.clock=()=>{
   const txt=`${hh} 点 ${mm} 分`;
   let ang={h:0,m:0}, active="h";
   frame("时钟",`<h2>把时钟拨到 ${txt} ${say(TXT.clock(txt))}</h2><p class="small muted">先拨短的时针，再拨长的分针</p>
-  <div class="opts two"><button class="opt sel" data-h="h">① 拨时针（短）</button><button class="opt" data-h="m">② 拨分针（长）</button></div>
-  <svg id="ck" viewBox="0 0 300 300" style="width:100%;max-width:340px;display:block;margin:14px auto"></svg><button class="btn" id="ok">拨好了</button>`);
+  <div class="opts two"><button class="opt sel" data-h="h" style="padding:11px 6px">① 时针（短）</button><button class="opt" data-h="m" style="padding:11px 6px">② 分针（长）</button></div>
+  <svg id="ck" viewBox="0 0 300 300" style="width:min(78vw,36vh,320px);display:block;margin:8px auto;touch-action:pan-y"></svg><button class="btn" id="ok">拨好了</button>`);
   const ck=$app.querySelector("#ck");
   const draw=()=>{
     let s=`<circle cx="150" cy="150" r="140" fill="#fff" stroke="#3a332d" stroke-width="4"/>`;
@@ -465,7 +465,16 @@ STEP.clock=()=>{
   };
   const setFrom=e=>{const b=ck.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*300-150,y=(e.clientY-b.top)/b.height*300-150;let d=(Math.atan2(y,x)*180/Math.PI+90+360)%360;
     ang[active]= active==="m" ? Math.round(d/30)*30%360 : Math.round(d/15)*15%360; draw();};
-  let down=false; ck.onpointerdown=e=>{down=true;setFrom(e)}; ck.onpointermove=e=>{if(down)setFrom(e)}; window.onpointerup=()=>{ if(down&&active==="h"){ active="m"; $app.querySelectorAll("[data-h]").forEach(x=>x.classList.toggle("sel",x.dataset.h==="m")); draw(); } down=false; };
+  // 点一下表盘就拨到那里；只有按住指针尖才能拖动，其他地方上下滑动是正常滚动页面
+  const toSvg=(cx,cy)=>{const b=ck.getBoundingClientRect();return [(cx-b.left)/b.width*300,(cy-b.top)/b.height*300]};
+  const nearTip=(cx,cy)=>{const [x,y]=toSvg(cx,cy),len=active==="m"?112:70,a=(ang[active]-90)*Math.PI/180;return Math.hypot(x-(150+len*Math.cos(a)),y-(150+len*Math.sin(a)))<48};
+  const doneHour=()=>{ if(active==="h"){ active="m"; $app.querySelectorAll("[data-h]").forEach(x=>x.classList.toggle("sel",x.dataset.h==="m")); draw(); } };
+  let drag=false, st=null;
+  ck.addEventListener("touchstart",e=>{const t=e.touches[0]; if(t&&nearTip(t.clientX,t.clientY)) e.preventDefault();},{passive:false});
+  ck.onpointerdown=e=>{st=[e.clientX,e.clientY]; drag=nearTip(e.clientX,e.clientY); if(drag){try{ck.setPointerCapture(e.pointerId)}catch(_){}}};
+  ck.onpointermove=e=>{if(drag)setFrom(e)};
+  ck.onpointerup=e=>{ if(drag){drag=false;doneHour();} else if(st&&Math.hypot(e.clientX-st[0],e.clientY-st[1])<12){setFrom(e);doneHour();} st=null; };
+  ck.onpointercancel=()=>{drag=false;st=null};
   $app.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{active=b.dataset.h;$app.querySelectorAll("[data-h]").forEach(x=>x.classList.toggle("sel",x===b));draw()});
   draw();
   $app.querySelector("#ok").onclick=()=>{
