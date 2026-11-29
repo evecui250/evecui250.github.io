@@ -207,7 +207,7 @@ function setup(){
   <div class="card"><p><b>你上学一共多少年？</b><br><span class="small muted">从小学算起，包括中学、大学</span></p>
   <div class="opts two"><button class="opt" data-e="1">12 年或更少</button><button class="opt" data-e="0">12 年以上</button></div></div>
   <button class="btn" id="go" disabled>保存，开始使用</button>
-  <p class="foot">所有记录只保存在这台设备上，不会上传。</p>`;
+  <p class="foot">分数会匿名记录，用来了解大家的整体水平；不记录姓名、电话和所在城市。</p>`;
   let city=null;
   const check=()=>{$app.querySelector("#go").disabled=!(city&&sel.edu!==null)};
   $app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{city=b.dataset.c;$app.querySelector("#cityIn").value="";$app.querySelectorAll("[data-c]").forEach(x=>x.classList.toggle("sel",x===b));check()});
@@ -266,10 +266,19 @@ function makePicks(r){
     clock:CLOCK_TIMES[pickFresh(idx(CLOCK_TIMES.length),1,"clock",4,r)[0]], serial:SERIAL_START[pickFresh(idx(SERIAL_START.length),1,"serial",4,r)[0]],
     shape:SHAPES[pickFresh(idx(SHAPES.length),1,"shape",4,r)[0]], vigil:pickFresh([1,3,5,7],1,"vigil",2,r)[0], trailSeed:Math.floor(r()*1e6)};
 }
+/* ============ 匿名上传分数（同一部手机 = 同一个人，不含姓名和位置） ============ */
+const KEY_DEV="memcheck-device-v1";
+function deviceId(){ let d=load(KEY_DEV,null); if(!d){ d="d"+Date.now().toString(36)+Math.random().toString(36).slice(2,10); store(KEY_DEV,d);} return d; }
+function upload(rec){
+  const body=JSON.stringify({p_device:deviceId(),p_date:rec.date,p_total:rec.total,p_dom:rec.dom,p_sc:rec.sc,p_ctx:rec.ctx,p_low_edu:!!S.lowEdu,p_practice:!!rec.practice,p_secs:rec.secs||0});
+  const SB="https://mjsgcvuyousczqexxszs.supabase.co", KEYP="sb_publishable_WEmGQIZnbWUMSXm9oKSWdQ_l7tDrIIE";
+  const h={"Content-Type":"application/json","apikey":KEYP};
+  fetch("/api/rpc/memcheck_log",{method:"POST",headers:h,body}).then(r=>{if(!r.ok)throw 0}).catch(()=>fetch(SB+"/rest/v1/rpc/memcheck_log",{method:"POST",headers:h,body}).catch(()=>{}));
+}
 function startRun(){
   // 每个人从不同的一套开始轮换，同一天不同的人题目不一样
   const r=rng((Date.now()%2147483647)^((S&&S.seed)||0)), f=0;
-  T={date:todayKey(),form:f,P:makePicks(r),r,step:0,sc:{},ctx:{},extra:{},rev:[]};
+  T={date:todayKey(),t0:Date.now(),form:f,P:makePicks(r),r,step:0,sc:{},ctx:{},extra:{},rev:[]};
   next();
 }
 function next(){ const name=STEPS[T.step++]; STEP[name](); }
@@ -561,7 +570,8 @@ STEP.done=()=>{
   const sc=T.sc;
   const dom={orient:sc.orient, memory:sc.recall, attention:sc.digits+sc.vigil+sc.serial, visexec:sc.trail+sc.clock+sc.shape, language:sc.naming+sc.sentence};
   let total=Math.round(Object.keys(WEIGHT).reduce((a,k)=>a+dom[k]/DMAX[k]*WEIGHT[k],0)); if(S.lowEdu) total=Math.min(MAX,total+3);
-  const rec={v:3,date:T.date,picks:{w:T.P.w,naming:T.P.naming},total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
+  const rec={v:3,secs:Math.round((Date.now()-T.t0)/1000),date:T.date,picks:{w:T.P.w,naming:T.P.naming},total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
+  try{upload(rec)}catch(e){}
   H=H.filter(h=>h.date!==T.date).concat([rec]).sort((a,b)=>a.date<b.date?-1:1); store(KEY_HIS,H);
   trend(true);
 };

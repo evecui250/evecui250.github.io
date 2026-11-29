@@ -65,6 +65,13 @@
 
   <div id="main" class="hidden">
     <div class="card">
+      <h3 style="margin:0 0 6px;font-size:16px">每日记忆小测 · 分数</h3>
+      <p class="muted" style="margin-top:0;font-size:13px">同一部手机算作同一个人。第一次做标为“练习”。</p>
+      <div id="mcSum" class="muted">加载中…</div>
+      <div id="mcTbl" style="overflow-x:auto;margin-top:10px"></div>
+      <button class="btn sm" id="mcReload" style="margin-top:10px">刷新</button>
+    </div>
+    <div class="card">
       <h3 style="margin:0 0 10px;font-size:16px">结果页预览</h3>
       <p class="muted" style="margin-top:0">逐个查看每个测试的各种结果页，检查文字和插画。不会保存任何记录。需要先在这个浏览器登录发码助手。</p>
       <a class="btn" style="display:block;text-align:center;text-decoration:none" href="../stage/?preview=1" target="_blank">打开 16型人格 结果预览</a>
@@ -240,9 +247,22 @@ $("shRotate").onclick=async()=>{
 };
 $("logout").onclick=()=>{ try{localStorage.removeItem(PW_KEY);}catch(e){} location.reload(); };
 
+async function loadMem(){
+  let rows; try{ rows=await rpc("admin_memcheck",{}); }catch(e){ $("mcSum").textContent="读取失败："+e.message; return; }
+  if(!rows.length){ $("mcSum").textContent="还没有人做过。"; $("mcTbl").innerHTML=""; return; }
+  const by={}; rows.forEach(r=>{(by[r.device_id]=by[r.device_id]||[]).push(r)});
+  const users=Object.entries(by).map(([id,rs])=>{rs.sort((a,b)=>a.created_at<b.created_at?-1:1);const real=rs.filter(r=>!r.practice);const use=real.length?real:rs;
+    return {id,n:rs.length,first:rs[0].created_at,last:rs[rs.length-1].created_at,lastScore:rs[rs.length-1].total,avg:Math.round(use.reduce((a,r)=>a+r.total,0)/use.length),min:Math.min(...use.map(r=>r.total)),edu:rs[rs.length-1].low_edu,secs:Math.round(use.reduce((a,r)=>a+(r.secs||0),0)/use.length)}}).sort((a,b)=>a.last<b.last?1:-1);
+  const avgs=users.map(u=>u.avg).sort((a,b)=>a-b), med=avgs[Math.floor(avgs.length/2)];
+  const band=v=>v>=85?"正常":v>=75?"基本正常":v>=60?"留意":"咨询医生";
+  const cnt=k=>users.filter(u=>band(u.avg)===k).length;
+  $("mcSum").innerHTML=`共 <b>${users.length}</b> 人，做了 <b>${rows.length}</b> 次 · 平均分中位数 <b>${med}</b><br>正常 ${cnt("正常")} · 基本正常 ${cnt("基本正常")} · 留意 ${cnt("留意")} · 咨询医生 ${cnt("咨询医生")}`;
+  $("mcTbl").innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:#888"><th>用户</th><th>次数</th><th>平均</th><th>最低</th><th>最近</th><th>用时</th><th>最近一次</th></tr>${users.map((u,i)=>`<tr style="border-top:1px solid #eee"><td>#${users.length-i}${u.edu?" <span style='color:#999'>≤12年</span>":""}</td><td>${u.n}</td><td><b>${u.avg}</b> <span style="color:#999">${band(u.avg)}</span></td><td>${u.min}</td><td>${u.lastScore}</td><td>${Math.round(u.secs/60)}分</td><td>${fmt(u.last)}</td></tr>`).join("")}</table>`;
+}
+$("mcReload").onclick=loadMem;
 async function tryLogin(pw,silent){
   PW=pw;
-  try{ await load(); loadShared(); try{localStorage.setItem(PW_KEY,pw);}catch(e){} $("login").classList.add("hidden"); $("main").classList.remove("hidden"); }
+  try{ await load(); loadShared(); loadMem(); try{localStorage.setItem(PW_KEY,pw);}catch(e){} $("login").classList.add("hidden"); $("main").classList.remove("hidden"); }
   catch(e){ PW=""; if(!silent) $("loginMsg").textContent = e.message==="unauthorized"?"密码不对":"连接失败，请稍后再试"; }
 }
 $("loginBtn").onclick=()=>tryLogin($("pw").value.trim());
