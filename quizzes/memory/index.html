@@ -29,7 +29,7 @@
   input.txt:focus{outline:none;border-color:var(--accent)}
   .top{display:flex;justify-content:space-between;align-items:center;font-size:17px}
   .top .tt{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
-  .top .tt i{font-style:normal;width:36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 2px 8px rgba(90,70,40,.08)}
+  .top .tt i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
   .top .cnt{color:var(--muted);font-size:15px}
   .prog{height:6px;border-radius:3px;background:var(--line);margin:12px 0 22px;overflow:hidden}
   .prog i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
@@ -129,7 +129,7 @@ function allTexts(){ // 生成语音文件用
   SENTENCES.forEach(x=>o.add(x[0])); SIMILAR.forEach(([a,b])=>o.add(TXT.similar(a,b)));
   return [...o].map(t=>[vhash(t),t]);
 }
-const sayBtn=t=>`<button class="say" onclick="speak(${JSON.stringify(t).replace(/"/g,"&quot;")})">🔊 朗读</button>`;
+const sayBtn=t=>`<button class="say" onclick="speak(${JSON.stringify(t).replace(/"/g,"&quot;")})"><svg width="14" height="14" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:3px" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>朗读</button>`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ============ 题库（7 套，轮换） ============ */
@@ -144,7 +144,7 @@ const ALIAS={"手掌":["手掌","手"],"玫瑰":["玫瑰","玫瑰花"],"蓝色":
 const SERIAL_START=[100,95,90,85,80,75,70];
 const TARGET_DIGIT=[1,3,5,7,1,3,5];
 const CLOCK_TIMES=[[11,10],[8,20],[2,45],[4,50],[10,25],[7,40],[1,35]];
-const NAMING=[["狮子","🦁"],["骆驼","🐪"],["犀牛","🦏"],["袋鼠","🦘"],["猫头鹰","🦉"],["企鹅","🐧"],["乌龟","🐢"],["螃蟹","🦀"],["长颈鹿","🦒"],["斑马","🦓"],["马","🐴"],["蝙蝠","🦇"],["蜗牛","🐌"],["青蛙","🐸"],["鹿","🦌"],["船锚","⚓"],["茶壶","🫖"],["梯子","🪜"],["风筝","🪁"],["灯笼","🏮"],["剪刀","✂️"]];
+const NAMING=["狮子", "骆驼", "犀牛", "袋鼠", "猫头鹰", "企鹅", "乌龟", "螃蟹", "长颈鹿", "斑马", "马", "蝙蝠", "蜗牛", "青蛙", "鹿", "船锚", "茶壶", "梯子", "风筝", "灯笼", "剪刀"]; // 图片：img/n{序号}.webp
 const NAME_EXTRA=["老虎","豹子","牛","羊","河马","鸽子","鸭子","海龟","龙虾","狗","兔子","老鼠","钥匙","水壶","伞","扇子","钳子","绳子"];
 const SENTENCES=[
  ["孩子们吃完午饭后在花园里玩耍。","孩子们吃完晚饭后在花园里玩耍。","孩子们吃完午饭后在院子里玩耍。","孩子们吃完午饭后在花园里睡觉。"],
@@ -194,7 +194,7 @@ function boot(){ S=load(KEY_SET,null); if(S&&S.seed==null){S.seed=Math.floor(Mat
 /* ============ 首次设置 ============ */
 function setup(){
   const sel={edu:null};
-  $app.innerHTML=`<div class="hero"><h1>你好 👋</h1><p class="muted" style="margin:0">先简单设置一下，只需要一次。</p></div>
+  $app.innerHTML=`<div class="hero"><h1>你好</h1><p class="muted" style="margin:0">先简单设置一下，只需要一次。</p></div>
   <div class="card"><p><b>你住在哪个城市或省份？</b></p><div class="opts three" id="cityOpts">${CITIES.map(c=>`<button class="opt" data-c="${c}">${c}</button>`).join("")}</div>
   <input class="txt" id="cityIn" placeholder="不在上面？直接写城市或省份"></div>
   <div class="card"><p><b>你上学一共多少年？</b><br><span class="small muted">从小学算起，包括中学、大学</span></p>
@@ -213,10 +213,10 @@ function setup(){
 function home(){
   const done=H.find(h=>h.date===todayKey()), d=new Date(), hr=d.getHours();
   const hi=hr<11?"早上好":hr<14?"中午好":hr<18?"下午好":"晚上好";
-  $app.innerHTML=`<div class="hero"><div class="date">${d.getMonth()+1}月${d.getDate()}日 ${WEEK[d.getDay()]}</div><h1>${hi} 👋</h1><p class="muted" style="margin:0">今天的记忆小练习，大约 6 分钟</p>
+  $app.innerHTML=`<img src="img/hero.webp" alt="" style="width:100%;display:block;border-radius:28px 28px 0 0;margin-top:4px;aspect-ratio:3/2;object-fit:cover"><div class="hero" style="border-radius:0 0 28px 28px;margin-top:0"><div class="date">${d.getMonth()+1}月${d.getDate()}日 ${WEEK[d.getDay()]}</div><h1>${hi}</h1><p class="muted" style="margin:0">今天的记忆小练习，大约 6 分钟</p>
   ${done?`<div style="margin-top:18px;display:flex;align-items:center;gap:14px">${ring(done.total,64)}<div><b>今天已经完成</b><br><span class="small muted">明天再来就好</span></div></div>`:""}
   <button class="btn" id="start">${done?"再做一次":"开始"}</button>
-  <div class="tips"><span>🤫 安静的地方</span><span>👓 戴好眼镜</span><span>🔊 打开声音</span><span>📵 不看日历</span></div></div>
+  <div class="tips"><span>安静的地方</span><span>戴好眼镜</span><span>打开声音</span><span>不看日历</span></div></div>
   ${H.length?`<button class="btn ghost" id="trend">我的记录</button>`:""}
   <p class="foot">仅用于在家记录变化，不能代替医生诊断。<br><a href="#" id="reset">修改设置</a>　·　<a href="#" id="wipe">清空记录</a></p>`;
   $app.querySelector("#start").onclick=startRun;
@@ -254,8 +254,7 @@ function next(){ const name=STEPS[T.step++]; STEP[name](); }
 function frame(title,body,sub){
   // 第几部分：状态记录不算；sub 是本部分内的进度（0~1）
   const n=STEPS.length-2, i=Math.min(n,Math.max(0,T.step-1)), done=Math.max(0,i-1)+(sub||0);
-  const ic={"今天的状态":"☀️","时间和地点":"📅","记住三个词":"💭","数字记忆":"🔢","找数字":"👀","连续减 7":"➖","连线":"🔗","时钟":"🕐","图形":"🧩","看图认物":"🖼️","记句子":"📖","回忆三个词":"💭"}[title]||"✨";
-  $app.innerHTML=`<div class="top"><span class="tt"><i>${ic}</i>${title}</span><span class="cnt">${i?`${i} / ${n}`:""}</span></div><div class="prog"><i style="width:${done/n*100}%"></i></div>${body}<div class="noprint" style="text-align:right;margin-top:70px"><button onclick="askRestart()" style="border:none;background:none;color:#a7b2ae;font-size:13px;padding:6px 2px;font-family:inherit">重新开始 ↺</button></div>`;
+  $app.innerHTML=`<div class="top"><span class="tt">${i?`<i>${i}</i>`:""}${title}</span><span class="cnt">${i?`${i} / ${n}`:""}</span></div><div class="prog"><i style="width:${done/n*100}%"></i></div>${body}<div class="noprint" style="text-align:right;margin-top:70px"><button onclick="askRestart()" style="border:none;background:none;color:#a7b2ae;font-size:13px;padding:6px 2px;font-family:inherit">重新开始 ↺</button></div>`;
 }
 function choice(container,opts,cls,onPick,read){
   container.innerHTML=`<div class="opts ${cls||""}">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>`;
@@ -485,11 +484,11 @@ STEP.naming=()=>{
   const items=[0,1,2].map(i=>NAMING[(T.form*3+i)%NAMING.length]); let k=0, pts=0;
   const ask=()=>{
     if(k>=3){T.sc.naming=pts;return next();}
-    const [name,emo]=items[k], r=T.r;
-    const opts=shuffle([name,...shuffle(NAMING.map(n=>n[0]).filter(n=>n!==name).concat(NAME_EXTRA),r).slice(0,5)],r);
-    frame("看图认物",`<h2>这是什么？ ${say(TXT.naming)}</h2><div class="emoji">${emo}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`,k/3);
+    const name=items[k], img=`<img src="img/n${NAMING.indexOf(name)}.webp" alt="" style="width:min(64vw,240px);height:min(64vw,240px);display:block;margin:0 auto;border-radius:24px;background:#fff;box-shadow:0 4px 20px rgba(90,70,40,.08)">`, r=T.r;
+    const opts=shuffle([name,...shuffle(NAMING.filter(n=>n!==name).concat(NAME_EXTRA),r).slice(0,5)],r);
+    frame("看图认物",`<h2>这是什么？ ${say(TXT.naming)}</h2><div style="margin:8px 0 14px">${img}</div><div id="o"></div><button class="btn" id="ok" disabled>下一个</button>`,k/3);
     let pick=null; choice($app.querySelector("#o"),opts,"three",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
-    $app.querySelector("#ok").onclick=()=>{if(pick===name)pts++;else miss("看图认物",`这是什么？${emo}`,pick,name);k++;ask()};
+    $app.querySelector("#ok").onclick=()=>{if(pick===name)pts++;else miss("看图认物",`这是什么？<br><img src="img/n${NAMING.indexOf(name)}.webp" alt="" style="width:80px;height:80px;border-radius:12px;margin-top:6px">`,pick,name);k++;ask()};
   };
   ask();
 };
@@ -576,10 +575,10 @@ function trend(justDone){
   const v=justDone?last.total:avg, b=band(v);
   if(justDone) setTimeout(()=>speak(TXT.done),150);
   const legend=`<div class="legend"><span><b style="background:#4f8f7c"></b>85+ 正常</span><span><b style="background:#6c9a5b"></b>75–84 基本正常</span><span><b style="background:#c08a3e"></b>60–74 留意</span><span><b style="background:#b5683d"></b>60 以下 咨询医生</span></div>`;
-  $app.innerHTML=`<h1 style="margin-top:14px">${justDone?"完成了，谢谢你 🌿":"我的记录"}</h1>
-  <div class="card" style="text-align:center">${ring(v)}<p class="muted small" style="margin:6px 0 10px">${justDone?"今天的得分":`最近 ${recent.length} 次平均`}</p><span class="band" style="background:${b[1]}">${b[0]}</span><p style="margin:14px 0 0;text-align:left">${b[2]}</p>${legend}</div>
+  $app.innerHTML=`<h1 style="margin-top:14px">${justDone?"完成了，谢谢你":"我的记录"}</h1>
+  <div class="card" style="text-align:center"><img src="img/b${v>=85?1:v>=75?2:v>=60?3:4}.webp" alt="" style="width:100%;max-width:320px;border-radius:20px;display:block;margin:0 auto 8px">${ring(v,120)}<p class="muted small" style="margin:6px 0 10px">${justDone?"今天的得分":`最近 ${recent.length} 次平均`}</p><span class="band" style="background:${b[1]}">${b[0]}</span><p style="margin:14px 0 0;text-align:left">${b[2]}</p>${legend}</div>
   ${an.alerts.map(a=>`<div class="card alert"><h3>${a[0]}</h3><p style="margin:0">${a[1]}</p></div>`).join("")}
-  ${justDone?(last.rev.length?`<details><summary>看看做错的题（${last.rev.length}）</summary>${last.rev.map(x=>`<div class="rv"><div class="small muted">${x.sec} · ${x.q}</div><div>你的：<span style="color:var(--warn)">${x.yours||"没选"}</span></div><div>正确：<b style="color:var(--accent-dark)">${x.ans}</b></div></div>`).join("")}</details>`:`<div class="card">🎉 今天全部答对了！</div>`):""}
+  ${justDone?(last.rev.length?`<details><summary>看看做错的题（${last.rev.length}）</summary>${last.rev.map(x=>`<div class="rv"><div class="small muted">${x.sec} · ${x.q}</div><div>你的：<span style="color:var(--warn)">${x.yours||"没选"}</span></div><div>正确：<b style="color:var(--accent-dark)">${x.ans}</b></div></div>`).join("")}</details>`:`<div class="card">今天全部答对了，很棒！</div>`):""}
   ${H.length>=2?`<div class="card"><b>分数变化</b>${chart()}</div>`:""}
   <div class="card"><b>各部分表现</b><span class="small muted">（最近 ${recent.length} 次）</span>${DOM.map(([k,n,mx])=>{const vv=avgDom(k),p=Math.round(vv/mx*100);return `<div class="row"><span style="font-size:17px">${n}</span><span class="muted small">${p}%</span></div><div class="track"><i style="width:${Math.max(p,3)}%"></i></div>`}).join("")}</div>
   <details><summary>历史记录</summary><table><tr><th>日期</th><th>得分</th><th>睡眠</th><th>心情</th></tr>${H.slice().reverse().slice(0,30).map(h=>`<tr><td>${h.date.slice(5)}</td><td>${h.total}${h.practice?" <span class='small muted'>练习</span>":""}</td><td>${["好","一般","不好"][h.ctx.sleep]??""}</td><td>${["好","一般","低落"][h.ctx.mood]??""}</td></tr>`).join("")}</table></details>
