@@ -273,7 +273,8 @@ function upload(rec){
   const body=JSON.stringify({p_device:deviceId(),p_date:rec.date,p_total:rec.total,p_dom:rec.dom,p_sc:rec.sc,p_ctx:rec.ctx,p_low_edu:!!S.lowEdu,p_practice:!!rec.practice,p_secs:rec.secs||0});
   const SB="https://mjsgcvuyousczqexxszs.supabase.co", KEYP="sb_publishable_WEmGQIZnbWUMSXm9oKSWdQ_l7tDrIIE";
   const h={"Content-Type":"application/json","apikey":KEYP};
-  fetch("/api/rpc/memcheck_log",{method:"POST",headers:h,body}).then(r=>{if(!r.ok)throw 0}).catch(()=>fetch(SB+"/rest/v1/rpc/memcheck_log",{method:"POST",headers:h,body}).catch(()=>{}));
+  const send=url=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:true}).then(r=>{clearTimeout(t);if(!r.ok)throw 0})};
+  setTimeout(()=>{try{send("/api/rpc/memcheck_log").catch(()=>send(SB+"/rest/v1/rpc/memcheck_log")).catch(()=>{})}catch(e){}},0);
 }
 function startRun(){
   // 每个人从不同的一套开始轮换，同一天不同的人题目不一样

@@ -733,6 +733,16 @@ function compute(answers){
   return {modScores,total:SW?to100(SV/SW):0,lie,care,roleScores};
 }
 
+// 匿名记录结果（只用于统计）。在后台悄悄发送：失败、超时都不影响做题和看结果
+function logResult(d){
+  setTimeout(()=>{ try{
+    const body=JSON.stringify({p_quiz:d.quiz,p_device:deviceId(),p_data:d});
+    const h={"Content-Type":"application/json","apikey":SB_KEY};
+    const send=(url)=>{ const c=new AbortController(); const t=setTimeout(()=>c.abort(),8000);
+      return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:true}).then(r=>{clearTimeout(t); if(!r.ok) throw 0;}); };
+    send("/api/rpc/quiz_log").catch(()=>send(SB_URL+"/rest/v1/rpc/quiz_log")).catch(()=>{});
+  }catch(e){} },0);
+}
 function showResult(ans, time){
   const fromHistory = !!ans;
   if(!fromHistory){ans=answers; saveLast(); clearSave(); answers=new Array(TOTAL).fill(null); cur=0;}
@@ -755,6 +765,7 @@ function showResult(ans, time){
     SHOW=cands[0]||null;
   }
   const st=STAGES[si], T=SHOW&&TYPES[SHOW];
+  if(!fromHistory && window.FORCE_STAGE==null && !new URLSearchParams(location.search).has("preview")) logResult({quiz:REQUIRE_CODE?"jieduan":"stage",type:TYPE||null,shown:SHOW||null,stage:si,stageName:st.name,total,mods:modScores,roles:roleScores,lie,care,answers:ans});
   applyTheme(SHOW);
   // 阶段内的位置（用于进度点）
   const lo=st.min, hi= si<4?STAGES[si+1].min:100;

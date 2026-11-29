@@ -65,6 +65,13 @@
 
   <div id="main" class="hidden">
     <div class="card">
+      <h3 style="margin:0 0 6px;font-size:16px">16型人格成长阶段 · 统计</h3>
+      <p class="muted" style="margin-top:0;font-size:13px">同一部手机算作同一个人，按每个人最近一次的结果统计。</p>
+      <div id="stSum" class="muted">加载中…</div>
+      <div id="stTbl" style="overflow-x:auto;margin-top:10px"></div>
+      <button class="btn sm" id="stReload" style="margin-top:10px">刷新</button>
+    </div>
+    <div class="card">
       <h3 style="margin:0 0 6px;font-size:16px">每日记忆小测 · 分数</h3>
       <p class="muted" style="margin-top:0;font-size:13px">同一部手机算作同一个人。第一次做标为“练习”。</p>
       <div id="mcSum" class="muted">加载中…</div>
@@ -247,6 +254,24 @@ $("shRotate").onclick=async()=>{
 };
 $("logout").onclick=()=>{ try{localStorage.removeItem(PW_KEY);}catch(e){} location.reload(); };
 
+async function loadStage(){
+  let rows; try{ rows=await rpc("admin_quiz_results",{p_quiz:"stage,jieduan"}); }catch(e){ $("stSum").textContent="读取失败："+e.message; return; }
+  if(!rows.length){ $("stSum").textContent="还没有记录。"; $("stTbl").innerHTML=""; return; }
+  const latest={}; rows.forEach(r=>{ if(!latest[r.device_id]||latest[r.device_id].created_at<r.created_at) latest[r.device_id]=r; });
+  const us=Object.values(latest).map(r=>r.data), N=us.length;
+  const SN=["初阶","初中阶","中阶","中高阶","高阶"];
+  const stC=SN.map((_,i)=>us.filter(d=>d.stage===i).length);
+  const avg=Math.round(us.reduce((a,d)=>a+(d.total||0),0)/N);
+  const types={}; us.forEach(d=>{const t=d.type||d.shown||"不确定";(types[t]=types[t]||[]).push(d)});
+  const bar=(n,max)=>`<span style="display:inline-block;height:8px;border-radius:4px;background:#8a80c0;width:${Math.max(2,Math.round(n/max*120))}px;vertical-align:middle"></span>`;
+  const mx=Math.max(...stC,1);
+  $("stSum").innerHTML=`共 <b>${N}</b> 人（做了 ${rows.length} 次）· 平均分 <b>${avg}</b>
+    <div style="margin-top:8px;font-size:13px">${SN.map((n,i)=>`<div>${n}　${bar(stC[i],mx)} ${stC[i]} 人（${Math.round(stC[i]/N*100)}%）</div>`).join("")}</div>
+    <div style="margin-top:6px;font-size:13px">付费版 ${us.filter(d=>d.quiz==="jieduan").length} 人 · 免费版 ${us.filter(d=>d.quiz==="stage").length} 人 · 自己不确定类型 ${us.filter(d=>!d.type).length} 人</div>`;
+  const tl=Object.entries(types).sort((a,b)=>b[1].length-a[1].length);
+  $("stTbl").innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:#888"><th>类型</th><th>人数</th><th>平均分</th>${SN.map(n=>`<th>${n}</th>`).join("")}</tr>${tl.map(([t,ds])=>`<tr style="border-top:1px solid #eee"><td><b>${esc(t)}</b></td><td>${ds.length}</td><td>${Math.round(ds.reduce((a,d)=>a+(d.total||0),0)/ds.length)}</td>${SN.map((_,i)=>`<td>${ds.filter(d=>d.stage===i).length||""}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+$("stReload").onclick=loadStage;
 async function loadMem(){
   let rows; try{ rows=await rpc("admin_memcheck",{}); }catch(e){ $("mcSum").textContent="读取失败："+e.message; return; }
   if(!rows.length){ $("mcSum").textContent="还没有人做过。"; $("mcTbl").innerHTML=""; return; }
@@ -262,7 +287,7 @@ async function loadMem(){
 $("mcReload").onclick=loadMem;
 async function tryLogin(pw,silent){
   PW=pw;
-  try{ await load(); loadShared(); loadMem(); try{localStorage.setItem(PW_KEY,pw);}catch(e){} $("login").classList.add("hidden"); $("main").classList.remove("hidden"); }
+  try{ await load(); loadShared(); loadMem(); loadStage(); try{localStorage.setItem(PW_KEY,pw);}catch(e){} $("login").classList.add("hidden"); $("main").classList.remove("hidden"); }
   catch(e){ PW=""; if(!silent) $("loginMsg").textContent = e.message==="unauthorized"?"密码不对":"连接失败，请稍后再试"; }
 }
 $("loginBtn").onclick=()=>tryLogin($("pw").value.trim());
