@@ -91,17 +91,21 @@ const vhash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);
 let sayTimer=null;
 function speak(t,onend){ clearTimeout(sayTimer); try{speechSynthesis.cancel()}catch(e){}
   try{ PL.pause(); PL.onended=()=>onend&&onend(); PL.onerror=()=>{tts(t);onend&&setTimeout(onend,900)}; PL.src="a/"+vhash(t)+".mp3"; const p=PL.play(); p&&p.catch(()=>{onend&&setTimeout(onend,600)}); }catch(e){ tts(t); onend&&setTimeout(onend,900); } }
-function stopSpeak(){ clearTimeout(sayTimer); try{PL.onended=null;PL.pause()}catch(e){} try{speechSynthesis.cancel()}catch(e){} }
+let SEQ=0;
+function stopSpeak(){ SEQ++; clearTimeout(sayTimer); try{PL.onended=null;PL.pause()}catch(e){} try{speechSynthesis.cancel()}catch(e){} }
 // 读完再继续（最多等 maxMs），并保证至少停留 minMs
 function speakWait(t,minMs,maxMs=3500){ return new Promise(res=>{const t0=Date.now();let done=false;
   const fin=()=>{if(done)return;done=true;setTimeout(res,Math.max(0,minMs-(Date.now()-t0)))};
   speak(t,fin); setTimeout(fin,maxMs);}); }
+// 依次读几段（中间停顿），被打断就停
+async function speakSeq(arr,gap=450){ const my=++SEQ; for(const t of arr){ if(my!==SEQ)return; await speakWait(t,0,3500); if(my!==SEQ)return; await sleep(gap); } }
 const say=t=>{clearTimeout(sayTimer);sayTimer=setTimeout(()=>speak(t),150);return sayBtn(t)};
 // 用户一开始作答，就停止朗读题目
 document.addEventListener("click",e=>{if(e.target.closest(".opt,[data-k],#tap,#go,#ok,#add,svg,.say"))stopSpeak()},true);
 // iPhone / 微信要求第一次出声必须由点击触发
 function unlockSpeech(){ try{ PL.src="a/silence.mp3"; const p=PL.play(); p&&p.catch(()=>{}); }catch(e){} try{pickVoice();const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){} }
 const TXT={
+ learnAgainA:"正确的三个词是", learnAgainB:"请再记一遍，等一会儿还会问你。",
  ctx:"先记录一下今天的状态。请回答下面四个问题。",
  learnCheck:"刚才的三个词是哪些？请点出来。",
  learnAgain:w=>"正确的三个词是："+w.join("，")+"。请再记一遍，等一会儿还会问你。",
@@ -122,13 +126,14 @@ const ORIENT_Q=["现在是哪一年？","现在是几月？","今天是几号？
 function allTexts(){ // 生成语音文件用
   const o=new Set(Object.values(TXT).filter(v=>typeof v==="string")); ORIENT_Q.forEach(x=>o.add(x));
   for(let d=0;d<10;d++)o.add(String(d));
-  WORDS.forEach((_,f)=>{const {w}=W3(f);w.forEach(x=>o.add(x));o.add(w.join("，"));o.add(TXT.learnAgain(w))});
+  WORDS.forEach(w=>w.forEach(x=>o.add(x)));
   OPT_TEXTS().forEach(x=>o.add("你选了"+x));
   TARGET_DIGIT.forEach(t=>o.add(TXT.vigil(t))); SERIAL_START.forEach(n=>o.add(TXT.serial0(n)));
   CLOCK_TIMES.forEach(([h,m])=>o.add(TXT.clock(`${h} 点 ${m} 分`)));
-  SENTENCES.forEach(x=>o.add(x[0])); SIMILAR.forEach(([a,b])=>o.add(TXT.similar(a,b)));
+  SENTENCES.forEach(x=>o.add(x[0])); 
   return [...o].map(t=>[vhash(t),t]);
 }
+const SPK='<svg width="14" height="14" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:3px" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const sayBtn=t=>`<button class="say" onclick="speak(${JSON.stringify(t).replace(/"/g,"&quot;")})"><svg width="14" height="14" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:3px" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>朗读</button>`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -244,10 +249,26 @@ function band(v){
   if(v>=60) return ["需要留意","#c08a3e","有几部分比一般水平弱。如果连续几天都在这个范围，建议下次看医生时提一下。"];
   return ["建议咨询医生","#b5683d","今天的分数明显偏低。先排除疲劳、身体不适、看不清或听不清等原因；如果持续偏低，建议尽快和医生聊聊。"];
 }
+/* ============ 每次开始都换一套题（尽量避开最近用过的） ============ */
+const KEY_REC="memcheck-recent-v1";
+function pickFresh(list,n,key,keep,r){
+  const rec=load(KEY_REC,{}), used=rec[key]||[], ks=x=>JSON.stringify(x);
+  let pool=shuffle(list,r).filter(x=>!used.includes(ks(x))); if(pool.length<n) pool=shuffle(list,r);
+  const out=pool.slice(0,n); rec[key]=used.concat(out.map(ks)).slice(-keep); store(KEY_REC,rec); return out;
+}
+function makePicks(r){
+  const cats=shuffle([0,1,2,3,4],r).slice(0,3).sort();
+  const words=cats.map(c=>pickFresh(WORDS.map(w=>w[c]),1,"w"+c,4,r)[0]);
+  const idx=k=>[...Array(k).keys()];
+  return {w:words,c:cats,
+    naming:pickFresh(NAMING,3,"naming",15,r), sent:pickFresh(idx(SENTENCES.length),2,"sent",10,r).map(i=>SENTENCES[i]),
+    clock:CLOCK_TIMES[pickFresh(idx(CLOCK_TIMES.length),1,"clock",4,r)[0]], serial:SERIAL_START[pickFresh(idx(SERIAL_START.length),1,"serial",4,r)[0]],
+    shape:SHAPES[pickFresh(idx(SHAPES.length),1,"shape",4,r)[0]], vigil:pickFresh([1,3,5,7],1,"vigil",2,r)[0], trailSeed:Math.floor(r()*1e6)};
+}
 function startRun(){
   // 每个人从不同的一套开始轮换，同一天不同的人题目不一样
-  const sd=(S&&S.seed)||0, f=(((dayNum()+sd)%7)+7)%7, r=rng(dayNum()*7919+13+sd*104729);
-  T={date:todayKey(),form:f,r,step:0,sc:{},ctx:{},extra:{},rev:[]};
+  const r=rng((Date.now()%2147483647)^((S&&S.seed)||0)), f=0;
+  T={date:todayKey(),form:f,P:makePicks(r),r,step:0,sc:{},ctx:{},extra:{},rev:[]};
   next();
 }
 function next(){ const name=STEPS[T.step++]; STEP[name](); }
@@ -322,7 +343,7 @@ STEP.orient=()=>{
 
 /* 2 记三个词 */
 STEP.learn=async()=>{
-  const {w,c}=W3(T.form), r=T.r;
+  const {w,c}=T.P, r=T.r;
   // 干扰词和目标词同类：每类抽 2 个给“马上选”，另 2 个给最后回忆
   const pools=c.map(k=>shuffle(WORD_POOL.slice(k*5,k*5+5),r));
   T.extra.dist1=pools.flatMap(p=>p.slice(0,2)); T.extra.dist2=pools.flatMap(p=>p.slice(2,4));
@@ -330,10 +351,11 @@ STEP.learn=async()=>{
   $app.querySelector("#go").onclick=async()=>{
     for(let i=0;i<3;i++){ const x=w[i]; frame("记住三个词",`<p class="muted">第 ${i+1} 个词</p><div class="word">${x}</div>`); await speakWait(x,2000,3500); }
     frame("记住三个词",`<p class="muted">三个词一起看，再读一遍</p><div class="word" style="font-size:36px;letter-spacing:3px">${w.join("　")}</div><button class="btn" id="ok">记住了</button>`);
-    const ok=$app.querySelector("#ok"); ok.disabled=true; await speakWait(w.join("，"),4000,7000); ok.disabled=false;
+    const ok=$app.querySelector("#ok"); ok.disabled=true; const t0=Date.now(); await speakSeq(w,600); await sleep(Math.max(0,4000-(Date.now()-t0))); ok.disabled=false;
     ok.onclick=()=>pickWords("记住三个词",TXT.learnCheck,shuffle([...w,...T.extra.dist1],r),picked=>{
       const hits=picked.filter(x=>w.includes(x)).length; T.extra.learnHits=hits;
-      frame("记住三个词",`<h2>${hits===3?"全对了！":"正确的三个词是："} ${say(TXT.learnAgain(w))}</h2><div class="chips" style="justify-content:center;margin:20px 0">${w.map(x=>`<span style="font-size:26px;padding:6px 18px">${x}</span>`).join("")}</div><p>请再记一遍，等一会儿还会问你。<span class="small muted">（这一步不计分）</span></p><button class="btn" id="ok">记住了，继续</button>`);
+      frame("记住三个词",`<h2>${hits===3?"全对了！":"正确的三个词是："} <button class="say" id="again">${SPK}朗读</button></h2><div class="chips" style="justify-content:center;margin:20px 0">${w.map(x=>`<span style="font-size:26px;padding:6px 18px">${x}</span>`).join("")}</div><p>请再记一遍，等一会儿还会问你。<span class="small muted">（这一步不计分）</span></p><button class="btn" id="ok">记住了，继续</button>`);
+      const rd=()=>speakSeq([TXT.learnAgainA,...w,TXT.learnAgainB]); setTimeout(rd,150); $app.querySelector("#again").onclick=()=>{stopSpeak();rd()};
       $app.querySelector("#ok").onclick=next;
     },3);
   };
@@ -366,7 +388,7 @@ STEP.digits=()=>{
 
 /* 4 找数字 1 分 */
 STEP.vigil=()=>{
-  const r=T.r, tgt=TARGET_DIGIT[T.form];
+  const r=T.r, tgt=T.P.vigil;
   const pos=[]; for(const i of shuffle([...Array(28).keys()].map(i=>i+1),r)){ if(pos.length>=10) break; if(pos.every(q=>Math.abs(q-i)>1)) pos.push(i); }
   const seq=[]; for(let k=0;k<30;k++){ if(pos.includes(k)){seq.push(tgt);continue} let d; do{d=Math.floor(r()*9)+1}while(d===tgt||d===seq[k-1]); seq.push(d); }
   frame("找数字",`<h2>看到 ${tgt} 就点按钮 ${say(TXT.vigil(tgt))}</h2><p class="muted">每看到 <b>${tgt}</b> 就点一下大圆按钮，别的数字不要点。</p><button class="btn" id="go">开始</button>`);
@@ -387,7 +409,7 @@ STEP.vigil=()=>{
 
 /* 5 连续减 7  3 分 */
 STEP.serial=()=>{
-  const start=SERIAL_START[T.form], r=T.r; const ans=[];
+  const start=T.P.serial, r=T.r; const ans=[];
   const ask=()=>{
     const prev=ans.length?ans[ans.length-1]:start;
     if(ans.length>=5){
@@ -404,7 +426,7 @@ STEP.serial=()=>{
 
 /* 6 连线 1 分 */
 STEP.trail=()=>{
-  const labels=["1","甲","2","乙","3","丙","4","丁","5","戊"], r=rng(1000+T.form*37);
+  const labels=["1","甲","2","乙","3","丙","4","丁","5","戊"], r=rng(T.P.trailSeed);
   const W=340,Hh=380,pts=[];
   while(pts.length<10){const p=[35+r()*(W-70),35+r()*(Hh-70)];if(pts.every(q=>Math.hypot(q[0]-p[0],q[1]-p[1])>78))pts.push(p);}
   frame("连线",`<h2>按顺序点圆圈 ${say(TXT.trail)}</h2><p class="muted"><b>1 → 甲 → 2 → 乙 → 3 …</b> 一直到 戊</p><svg id="sv" viewBox="0 0 ${W} ${Hh}" style="width:100%;background:#fff;border-radius:16px;border:1px solid var(--line)"></svg><p class="small muted" id="msg"></p>`);
@@ -421,7 +443,7 @@ STEP.trail=()=>{
 
 /* 7a 拨钟 2 分 */
 STEP.clock=()=>{
-  const [hh,mm]=CLOCK_TIMES[T.form];
+  const [hh,mm]=T.P.clock;
   const txt=`${hh} 点 ${mm} 分`;
   let ang={h:0,m:0}, active="h";
   frame("时钟",`<h2>把时钟拨到 ${txt} ${say(TXT.clock(txt))}</h2><p class="small muted">先拨短的时针，再拨长的分针</p>
@@ -453,7 +475,7 @@ STEP.clock=()=>{
 
 /* 7b 图形 1 分 */
 STEP.shape=()=>{
-  const cells=SHAPES[T.form], r=T.r;
+  const cells=T.P.shape, r=T.r;
   const rot=c=>c.map(([x,y])=>[-y,x]), mir=c=>c.map(([x,y])=>[-x,y]);
   const normz=c=>{const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>[x-mx,y-my])};
   const rots=c=>{let a=[c];for(let i=0;i<3;i++)a.push(rot(a[a.length-1]));return a.map(normz)};
@@ -481,7 +503,7 @@ STEP.shape=()=>{
 
 /* 8a 看图说名 3 分 */
 STEP.naming=()=>{
-  const items=[0,1,2].map(i=>NAMING[(T.form*3+i)%NAMING.length]); let k=0, pts=0;
+  const items=T.P.naming; let k=0, pts=0;
   const ask=()=>{
     if(k>=3){T.sc.naming=pts;return next();}
     const name=items[k], img=`<img src="img/n${NAMING.indexOf(name)}.webp" alt="" style="width:min(64vw,240px);height:min(64vw,240px);display:block;margin:0 auto;border-radius:24px;background:#fff;box-shadow:0 4px 20px rgba(90,70,40,.08)">`, r=T.r;
@@ -495,7 +517,7 @@ STEP.naming=()=>{
 
 /* 8b 句子记忆 2 分 */
 STEP.sentence=()=>{
-  const items=[SENTENCES[(T.form*2)%14],SENTENCES[(T.form*2+1)%14]]; let k=0,pts=0;
+  const items=T.P.sent; let k=0,pts=0;
   const ask=async()=>{
     if(k>=2){T.sc.sentence=pts;return next();}
     const s=items[k];
@@ -512,7 +534,7 @@ STEP.sentence=()=>{
 
 /* 9 回忆三个词 */
 STEP.recall=()=>{
-  const {w}=W3(T.form), r=T.r;
+  const {w}=T.P, r=T.r;
   pickWords("回忆三个词",TXT.recall,shuffle([...w,...(T.extra.dist2||[])],r),picked=>{
     T.sc.recall=picked.filter(x=>w.includes(x)).length;
     if(T.sc.recall<3) miss("回忆三个词","开头记的三个词",picked.filter(x=>!w.includes(x)).join("、")+"（不是）",w.join("、"));
@@ -525,7 +547,7 @@ STEP.done=()=>{
   const sc=T.sc;
   const dom={orient:sc.orient, memory:sc.recall, attention:sc.digits+sc.vigil+sc.serial, visexec:sc.trail+sc.clock+sc.shape, language:sc.naming+sc.sentence};
   let total=Math.round(Object.keys(WEIGHT).reduce((a,k)=>a+dom[k]/DMAX[k]*WEIGHT[k],0)); if(S.lowEdu) total=Math.min(MAX,total+3);
-  const rec={v:3,date:T.date,form:T.form,total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
+  const rec={v:3,date:T.date,picks:{w:T.P.w,naming:T.P.naming},total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
   H=H.filter(h=>h.date!==T.date).concat([rec]).sort((a,b)=>a.date<b.date?-1:1); store(KEY_HIS,H);
   trend(true);
 };
