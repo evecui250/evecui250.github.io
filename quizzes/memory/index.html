@@ -106,7 +106,7 @@ const ORIENT_Q=["现在是哪一年？","现在是几月？","今天是几号？
 function allTexts(){ // 生成语音文件用
   const o=new Set(Object.values(TXT).filter(v=>typeof v==="string")); ORIENT_Q.forEach(x=>o.add(x));
   for(let d=0;d<10;d++)o.add(String(d));
-  WORDS.forEach(w=>{w.forEach((x,i)=>o.add(`第${NUM_ZH[i]}个词，${x}`));o.add(w.join("，"));o.add(TXT.learnAgain(w))});
+  WORDS.forEach(w=>{w.forEach(x=>o.add(x));o.add(w.join("，"));o.add(TXT.learnAgain(w))});
   OPT_TEXTS().forEach(x=>o.add("你选了"+x));
   TARGET_DIGIT.forEach(t=>o.add(TXT.vigil(t))); SERIAL_START.forEach(n=>o.add(TXT.serial0(n)));
   CLOCK_TIMES.forEach(([h,m])=>o.add(TXT.clock(`${h} 点 ${m} 分`)));
@@ -308,7 +308,7 @@ STEP.learn=async()=>{
   T.extra.dist1=pools.map(p=>p[0]); T.extra.dist2=pools.flatMap(p=>p.slice(1,3));
   frame("记住五个词",`<h2>请记住这五个词 ${say(TXT.learnIntro)}</h2><p>我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。</p><button class="btn" id="go">我准备好了</button>`);
   $app.querySelector("#go").onclick=async()=>{
-    for(let i=0;i<5;i++){ const x=w[i]; frame("记住五个词",`<p class="muted">第 ${i+1} 个词</p><div class="word">${x}</div>`); await speakWait(`第${NUM_ZH[i]}个词，${x}`,2000,4000); }
+    for(let i=0;i<5;i++){ const x=w[i]; frame("记住五个词",`<p class="muted">第 ${i+1} 个词</p><div class="word">${x}</div>`); await speakWait(x,2000,3500); }
     frame("记住五个词",`<p class="muted">五个词一起看，再读一遍</p><div class="word" style="font-size:34px;letter-spacing:3px">${w.join("　")}</div><button class="btn" id="ok">记住了</button>`);
     const ok=$app.querySelector("#ok"); ok.disabled=true; await speakWait(w.join("，"),5000,8000); ok.disabled=false;
     ok.onclick=()=>pickWords("记住五个词",TXT.learnCheck,shuffle([...w,...T.extra.dist1],r),picked=>{
