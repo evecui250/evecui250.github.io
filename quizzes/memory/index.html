@@ -22,6 +22,7 @@
   .opts.two{grid-template-columns:1fr 1fr}
   .opts.three{grid-template-columns:1fr 1fr 1fr}
   .opt{border:2px solid var(--line);background:#fff;border-radius:14px;padding:14px 10px;font-size:21px;font-family:inherit;color:var(--ink);cursor:pointer;text-align:center}
+  #tap{transition:transform .08s,background .15s} #tap:active,#tap.hit{animation:tapflash .35s} @keyframes tapflash{0%{transform:scale(.95);background:#2c5d54}100%{transform:scale(1);background:var(--accent)}}
   .opt.sel{border-color:var(--accent);background:var(--accent-soft)}
   input.txt{width:100%;font-size:24px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);font-family:inherit;margin-top:8px}
   input.txt:focus{outline:none;border-color:var(--accent)}
@@ -71,12 +72,23 @@ function tts(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtteranc
 // 朗读：优先播放提前录好的语音文件（微信、静音模式下也能出声），没有文件时再用手机自带朗读
 const PL=new Audio(); PL.preload="auto";
 const vhash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,"0")};
-function speak(t){ try{speechSynthesis.cancel()}catch(e){} try{ PL.pause(); PL.onerror=()=>tts(t); PL.src="a/"+vhash(t)+".mp3"; const p=PL.play(); p&&p.catch(()=>{}); }catch(e){ tts(t); } }
-const say=t=>{setTimeout(()=>speak(t),120);return sayBtn(t)};
+let sayTimer=null;
+function speak(t,onend){ clearTimeout(sayTimer); try{speechSynthesis.cancel()}catch(e){}
+  try{ PL.pause(); PL.onended=()=>onend&&onend(); PL.onerror=()=>{tts(t);onend&&setTimeout(onend,900)}; PL.src="a/"+vhash(t)+".mp3"; const p=PL.play(); p&&p.catch(()=>{onend&&setTimeout(onend,600)}); }catch(e){ tts(t); onend&&setTimeout(onend,900); } }
+function stopSpeak(){ clearTimeout(sayTimer); try{PL.onended=null;PL.pause()}catch(e){} try{speechSynthesis.cancel()}catch(e){} }
+// 读完再继续（最多等 maxMs），并保证至少停留 minMs
+function speakWait(t,minMs,maxMs=3500){ return new Promise(res=>{const t0=Date.now();let done=false;
+  const fin=()=>{if(done)return;done=true;setTimeout(res,Math.max(0,minMs-(Date.now()-t0)))};
+  speak(t,fin); setTimeout(fin,maxMs);}); }
+const say=t=>{clearTimeout(sayTimer);sayTimer=setTimeout(()=>speak(t),150);return sayBtn(t)};
+// 用户一开始作答，就停止朗读题目
+document.addEventListener("click",e=>{if(e.target.closest(".opt,[data-k],#tap,#go,#ok,#add,svg,.say"))stopSpeak()},true);
 // iPhone / 微信要求第一次出声必须由点击触发
 function unlockSpeech(){ try{ PL.src="a/silence.mp3"; const p=PL.play(); p&&p.catch(()=>{}); }catch(e){} try{pickVoice();const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){} }
 const TXT={
  ctx:"先记录一下今天的状态。请回答下面四个问题。",
+ learnCheck:"刚才的五个词是哪些？请点出来。",
+ learnAgain:w=>"正确的五个词是："+w.join("，")+"。请再记一遍，等一会儿还会问你。",
  learnIntro:"请记住五个词。我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。",
  digitsF:"记住这串数字。数字会一个一个出现。看完后，按同样的顺序点出来。",
  digitsB:"现在倒着记数字。看完后，请倒过来点。比如看到一，二，三，就点三，二，一。",
@@ -87,11 +99,14 @@ const TXT={
  clock:t=>"把时钟拨到"+t, shape:"哪一个和上面的图形一样？只是转了个方向，不是翻面。",
  naming:"这是什么？", sentIntro:"请仔细看这句话。之后请从四个很像的句子里，找出它。", sentQ:"刚才是哪一句？",
  similar:(a,b)=>`${a}和${b}有什么共同点？`, recall:"开头记的五个词是哪些？请点出来。", done:"完成了，谢谢你。"};
+const OPT_TEXTS=()=>{const y=new Date().getFullYear(),a=[];for(let i=y-3;i<=y+4;i++)a.push(String(i));for(let i=1;i<=12;i++)a.push(i+"月");for(let i=1;i<=31;i++)a.push(i+"号");
+  return a.concat(WEEK,CITIES,PROV_ALL,PLACES,["好","一般","不好","低落","没有","有一点","明显不舒服","有"])};
 const ORIENT_Q=["现在是哪一年？","现在是几月？","今天是几号？","今天是星期几？","你现在在哪个城市？","你现在在哪个省？","你现在在什么地方？"];
 function allTexts(){ // 生成语音文件用
   const o=new Set(Object.values(TXT).filter(v=>typeof v==="string")); ORIENT_Q.forEach(x=>o.add(x));
   for(let d=0;d<10;d++)o.add(String(d));
-  WORDS.forEach(w=>{w.forEach(x=>o.add(x));o.add(w.join("，"))});
+  WORDS.forEach(w=>{w.forEach(x=>o.add(x));o.add(w.join("，"));o.add(TXT.learnAgain(w))});
+  OPT_TEXTS().forEach(x=>o.add(x));
   TARGET_DIGIT.forEach(t=>o.add(TXT.vigil(t))); SERIAL_START.forEach(n=>o.add(TXT.serial0(n)));
   CLOCK_TIMES.forEach(([h,m])=>o.add(TXT.clock(`${h} 点 ${m} 分`)));
   SENTENCES.forEach(x=>o.add(x[0])); SIMILAR.forEach(([a,b])=>o.add(TXT.similar(a,b)));
@@ -155,7 +170,7 @@ const WEEK=["星期日","星期一","星期二","星期三","星期四","星期�
 /* ============ 状态 ============ */
 let S, H, T; // settings, history, today's run
 document.addEventListener("click",e=>{if(!window.__spk&&e.target.closest("button")){window.__spk=1;unlockSpeech()}},true);
-function boot(){ S=load(KEY_SET,null); H=load(KEY_HIS,[]); S?home():setup(); }
+function boot(){ S=load(KEY_SET,null); H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}); S?home():setup(); }
 
 /* ============ 首次设置 ============ */
 function setup(){
@@ -198,8 +213,17 @@ function home(){
 }
 
 /* ============ 测试流程 ============ */
-const STEPS=["context","orient","learn","digits","vigil","serial","trail","clock","shape","naming","sentence","similar","recall","done"];
-const MAX=28;
+const STEPS=["context","orient","learn","digits","vigil","serial","trail","clock","shape","naming","sentence","recall","done"];
+const MAX=100;
+// 各部分在 100 分里的权重
+const WEIGHT={orient:20,memory:25,attention:25,visexec:15,language:15}, DMAX={orient:6,memory:5,attention:6,visexec:4,language:5};
+// 分数段（参考 MoCA/MMSE 的常用界值，按本测验的难度换算；仅供参考）
+function band(v){
+  if(v>=90) return ["正常范围","#3f7f73","各部分都在正常范围。保持每天的习惯，关注长期变化就好。"];
+  if(v>=80) return ["基本正常","#6c9a5b","整体在正常范围，个别部分稍弱。偶尔一天低一点很常见，可能和睡眠、心情有关。"];
+  if(v>=65) return ["需要留意","#c08a3e","有几部分比一般水平弱。如果连续几天都在这个范围，建议下次看医生时提一下。"];
+  return ["建议咨询医生","#b5683d","今天的分数明显偏低。先排除疲劳、身体不适、看不清或听不清等原因；如果持续偏低，建议尽快和医生聊聊。"];
+}
 function startRun(){
   const f=((dayNum()%7)+7)%7, r=rng(dayNum()*7919+13);
   T={date:todayKey(),form:f,r,step:0,sc:{},ctx:{},extra:{},rev:[]};
@@ -209,11 +233,11 @@ function next(){ const name=STEPS[T.step++]; STEP[name](); }
 function frame(title,body,sub){
   // 第几部分：状态记录不算；sub 是本部分内的进度（0~1）
   const n=STEPS.length-2, i=Math.min(n,Math.max(0,T.step-1)), done=Math.max(0,i-1)+(sub||0);
-  $app.innerHTML=`<div class="top"><span>${title}</span><span>${i?`第 ${i} 部分，共 ${n} 部分`:"准备"}</span></div><div class="prog"><i style="width:${done/n*100}%"></i></div>${body}<button class="btn ghost noprint" style="margin-top:40px;font-size:17px;padding:10px;border-width:1px" onclick="askRestart()">重新开始</button>`;
+  $app.innerHTML=`<div class="top"><span>${title}</span><span>${i?`第 ${i} 部分，共 ${n} 部分`:"准备"}</span></div><div class="prog"><i style="width:${done/n*100}%"></i></div>${body}<div class="noprint" style="text-align:right;margin-top:70px"><button onclick="askRestart()" style="border:none;background:none;color:#a7b2ae;font-size:13px;padding:6px 2px;font-family:inherit">重新开始 ↺</button></div>`;
 }
-function choice(container,opts,cls,onPick){
+function choice(container,opts,cls,onPick,read){
   container.innerHTML=`<div class="opts ${cls||""}">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join("")}</div>`;
-  container.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{container.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));onPick(+b.dataset.i,b)});
+  container.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{container.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b));if(read)speak(opts[+b.dataset.i]);onPick(+b.dataset.i,b)});
 }
 
 const STEP={};
@@ -241,7 +265,7 @@ STEP.context=()=>{
   frame("今天的状态",`<h2>先记录一下今天的状态 ${say(TXT.ctx)}</h2><p class="small muted">这能帮助解释分数的起伏，不计分。</p><div id="qs"></div><button class="btn" id="ok" disabled>下一步</button>`);
   const box=$app.querySelector("#qs");
   box.innerHTML=qs.map((q,k)=>`<div class="card"><p>${q[0]}</p><div id="c${k}"></div></div>`).join("");
-  qs.forEach((q,k)=>choice(box.querySelector("#c"+k),q[1],q[1].length===2?"two":"three",i=>{T.ctx[q[2]]=i;$app.querySelector("#ok").disabled=Object.keys(T.ctx).length<qs.length}));
+  qs.forEach((q,k)=>choice(box.querySelector("#c"+k),q[1],q[1].length===2?"two":"three",i=>{T.ctx[q[2]]=i;$app.querySelector("#ok").disabled=Object.keys(T.ctx).length<qs.length},true));
   $app.querySelector("#ok").onclick=next;
 };
 
@@ -265,7 +289,7 @@ STEP.orient=()=>{
     if(opts==="num"){
       $app.querySelector("#o").innerHTML=`<input class="txt" id="n" type="number" inputmode="numeric" min="1" max="31" placeholder="输入数字，例如 15">`;
       $app.querySelector("#n").oninput=e=>{pick=e.target.value;$app.querySelector("#ok").disabled=!pick};
-    } else choice($app.querySelector("#o"),opts,cls,i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
+    } else choice($app.querySelector("#o"),opts,cls,i=>{pick=opts[i];$app.querySelector("#ok").disabled=false},true);
     $app.querySelector("#ok").onclick=()=>{
       if(ans==="__place") pts+= (pick!=="其他地方")?1:0;   // 地点无法自动核对，只要选了明确的地点就算对
       else if(pick===ans) pts++; else miss("时间和地点",q,pick,ans);
@@ -277,16 +301,31 @@ STEP.orient=()=>{
 
 /* 2 记五个词 */
 STEP.learn=async()=>{
-  const w=WORDS[T.form];
+  const w=WORDS[T.form], r=T.r;
+  // 干扰词：每类先抽 1 个给“马上选”，再抽 2 个给最后回忆
+  const pools=[0,1,2,3,4].map(c=>shuffle(WORD_POOL.slice(c*5,c*5+5),r));
+  T.extra.dist1=pools.map(p=>p[0]); T.extra.dist2=pools.flatMap(p=>p.slice(1,3));
   frame("记住五个词",`<h2>请记住这五个词 ${say(TXT.learnIntro)}</h2><p>我会一个一个给你看，请大声读出来，记在心里。等一会儿还会问你。</p><button class="btn" id="go">我准备好了</button>`);
   $app.querySelector("#go").onclick=async()=>{
-    for(const x of w){ frame("记住五个词",`<p class="muted">第 1 遍</p><div class="word">${x}</div>`); speak(x); await sleep(2000); }
-    frame("记住五个词",`<p class="muted">第 2 遍，五个词一起看，再读一遍</p><div class="word" style="font-size:34px;letter-spacing:3px">${w.join("　")}</div><button class="btn" id="ok">记住了</button>`);
-    speak(w.join("，"));
-    $app.querySelector("#ok").disabled=true; await sleep(5000); $app.querySelector("#ok").disabled=false;
-    $app.querySelector("#ok").onclick=next;
+    for(const x of w){ frame("记住五个词",`<p class="muted">一个一个看</p><div class="word">${x}</div>`); await speakWait(x,1800); }
+    frame("记住五个词",`<p class="muted">五个词一起看，再读一遍</p><div class="word" style="font-size:34px;letter-spacing:3px">${w.join("　")}</div><button class="btn" id="ok">记住了</button>`);
+    const ok=$app.querySelector("#ok"); ok.disabled=true; await speakWait(w.join("，"),5000,8000); ok.disabled=false;
+    ok.onclick=()=>pickWords("记住五个词",TXT.learnCheck,shuffle([...w,...T.extra.dist1],r),picked=>{
+      const hits=picked.filter(x=>w.includes(x)).length; T.extra.learnHits=hits;
+      frame("记住五个词",`<h2>${hits===5?"全对了！":"正确的五个词是："} ${say(TXT.learnAgain(w))}</h2><div class="chips" style="justify-content:center;margin:20px 0">${w.map(x=>`<span style="font-size:24px;padding:6px 16px">${x}</span>`).join("")}</div><p>请再记一遍，等一会儿还会问你。<span class="small muted">（这一步不计分）</span></p><button class="btn" id="ok">记住了，继续</button>`);
+      $app.querySelector("#ok").onclick=next;
+    });
   };
 };
+// 从格子里点出 5 个词
+function pickWords(title,q,grid,onDone){
+  const sel=new Set();
+  frame(title,`<h2>${q.replace(/。$/,"")} ${say(q)}</h2><p class="small">请点出 <b>5 个</b>。再点一次可以取消。</p><div id="g"></div><button class="btn" id="ok" disabled>选好了（0 / 5）</button>`);
+  const g=$app.querySelector("#g"), ok=$app.querySelector("#ok");
+  g.innerHTML=`<div class="opts three">${grid.map((x,i)=>`<button class="opt" data-i="${i}">${x}</button>`).join("")}</div>`;
+  g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(sel.has(i))sel.delete(i); else if(sel.size<5)sel.add(i); b.classList.toggle("sel",sel.has(i)); ok.disabled=sel.size!==5; ok.textContent=`选好了（${sel.size} / 5）`;});
+  ok.onclick=()=>onDone([...sel].map(i=>grid[i]));
+}
 
 /* 3 数字记忆 2 分 */
 STEP.digits=()=>{
@@ -295,7 +334,7 @@ STEP.digits=()=>{
   const run=async(seq,backward)=>{
     frame("数字记忆",`<h2>${backward?"倒着记数字":"记住这串数字"} ${say(backward?TXT.digitsB:TXT.digitsF)}</h2><p>${backward?"数字一个一个出现。看完后，请<b>倒过来</b>输入。例如看到 1-2-3，就输入 3-2-1。":"数字一个一个出现。看完后，按<b>同样的顺序</b>输入。"}</p><button class="btn" id="go">开始</button>`);
     await new Promise(res=>$app.querySelector("#go").onclick=res);
-    for(const d of seq){frame("数字记忆",`<div class="big">${d}</div>`);speak(String(d));await sleep(1000);frame("数字记忆",`<div class="big"></div>`);await sleep(150);}
+    for(const d of seq){frame("数字记忆",`<div class="big">${d}</div>`);await speakWait(String(d),1100,2500);frame("数字记忆",`<div class="big"></div>`);await sleep(250);}
     frame("数字记忆",`<h2>请按${backward?"<b>倒过来</b>的":"同样的"}顺序点数字 ${say(backward?TXT.kpB:TXT.kpF)}</h2><div id="kp"></div>`);
     const got=await new Promise(res=>keypad($app.querySelector("#kp"),res,seq.length+2));
     const want=(backward?[...seq].reverse():seq).join("");
@@ -314,7 +353,8 @@ STEP.vigil=()=>{
     let extra=0, cur=-1; const hit=new Array(30).fill(false);
     frame("找数字",`<div class="big" id="d"></div><button class="btn" id="tap" style="padding:40px;font-size:28px">看到 ${tgt} 就点我</button>`);
     const D=$app.querySelector("#d");
-    $app.querySelector("#tap").onclick=()=>{ const i=cur; if(i<0) return; if(seq[i]===tgt){hit[i]=true} else if(!hit[i]){hit[i]=true;extra++} };
+    const TAP=$app.querySelector("#tap");
+    TAP.onclick=()=>{ TAP.classList.remove("hit"); void TAP.offsetWidth; TAP.classList.add("hit"); try{navigator.vibrate&&navigator.vibrate(30)}catch(e){} const i=cur; if(i<0) return; if(seq[i]===tgt){hit[i]=true} else if(!hit[i]){hit[i]=true;extra++} };
     for(let i=0;i<30;i++){ cur=i; D.textContent=seq[i]; await sleep(850); D.innerHTML="&nbsp;"; await sleep(250); }
     cur=-1;
     const missed=seq.filter((d,k)=>d===tgt&&!hit[k]).length, err=missed+extra;
@@ -440,7 +480,7 @@ STEP.sentence=()=>{
     const s=items[k];
     frame("记句子",`<h2>请仔细看这句话 ${say(TXT.sentIntro)}</h2><p class="muted small">它会显示 6 秒，之后请从四个很像的句子里找出它。</p><button class="btn" id="go">开始</button>`);
     await new Promise(res=>$app.querySelector("#go").onclick=res);
-    frame("记句子",`<div class="word" style="font-size:28px;letter-spacing:1px;line-height:1.6">${s[0]}</div>`); speak(s[0]); await sleep(6000);
+    frame("记句子",`<div class="word" style="font-size:28px;letter-spacing:1px;line-height:1.6">${s[0]}</div>`); await speakWait(s[0],6000,9000);
     const opts=shuffle(s,T.r);
     frame("记句子",`<h2>刚才是哪一句？ ${say(TXT.sentQ)}</h2><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,(k+.5)/2);
     let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
@@ -449,48 +489,28 @@ STEP.sentence=()=>{
   ask();
 };
 
-/* 8d 找共同点 2 分 */
-STEP.similar=()=>{
-  const items=[SIMILAR[(T.form*2)%14],SIMILAR[(T.form*2+1)%14]]; let k=0,pts=0;
-  const ask=()=>{
-    if(k>=2){T.sc.similar=pts;return next();}
-    const [a,b,o]=items[k], opts=shuffle(o,T.r);
-    frame("找共同点",`<h2>「${a}」和「${b}」有什么共同点？ ${say(TXT.similar(a,b))}</h2><p class="small muted">选最恰当的一个。</p><div id="o"></div><button class="btn" id="ok" disabled>确定</button>`,k/2);
-    let pick=null; choice($app.querySelector("#o"),opts,"",i=>{pick=opts[i];$app.querySelector("#ok").disabled=false});
-    $app.querySelector("#ok").onclick=()=>{if(pick===o[0])pts++;else miss("找共同点",`${a}和${b}`,pick,o[0]);k++;ask()};
-  };
-  ask();
-};
-
 /* 9 回忆五个词 5 分 */
 STEP.recall=()=>{
   const w=WORDS[T.form], r=T.r;
-  const dist=[0,1,2,3,4].flatMap(c=>shuffle(WORD_POOL.slice(c*5,c*5+5),r).slice(0,2));
-  const grid=shuffle([...w,...dist],r); const sel=new Set();
-  frame("回忆五个词",`<h2>开头记的五个词是哪些？ ${say(TXT.recall)}</h2><p class="small">请点出 <b>5 个</b>。再点一次可以取消。</p><div id="g"></div><button class="btn" id="ok" disabled>选好了（0 / 5）</button>`);
-  const g=$app.querySelector("#g"), ok=$app.querySelector("#ok");
-  g.innerHTML=`<div class="opts three">${grid.map((x,i)=>`<button class="opt" data-i="${i}">${x}</button>`).join("")}</div>`;
-  g.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(sel.has(i))sel.delete(i); else if(sel.size<5)sel.add(i); b.classList.toggle("sel",sel.has(i)); ok.disabled=sel.size!==5; ok.textContent=`选好了（${sel.size} / 5）`;});
-  ok.onclick=()=>{
-    const picked=[...sel].map(i=>grid[i]);
+  pickWords("回忆五个词",TXT.recall,shuffle([...w,...(T.extra.dist2||[])],r),picked=>{
     T.sc.recall=picked.filter(x=>w.includes(x)).length;
     if(T.sc.recall<5) miss("回忆五个词","开头记的五个词",picked.filter(x=>!w.includes(x)).join("、")+"（不是）",w.join("、"));
     next();
-  };
+  });
 };
 
 /* 完成 */
 STEP.done=()=>{
   const sc=T.sc;
-  const dom={orient:sc.orient, memory:sc.recall, attention:sc.digits+sc.vigil+sc.serial, visexec:sc.trail+sc.clock+sc.shape, language:sc.naming+sc.sentence+sc.similar};
-  let total=Object.values(dom).reduce((a,b)=>a+b,0); if(S.lowEdu) total=Math.min(MAX,total+1);
-  const rec={date:T.date,form:T.form,total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
+  const dom={orient:sc.orient, memory:sc.recall, attention:sc.digits+sc.vigil+sc.serial, visexec:sc.trail+sc.clock+sc.shape, language:sc.naming+sc.sentence};
+  let total=Math.round(Object.keys(WEIGHT).reduce((a,k)=>a+dom[k]/DMAX[k]*WEIGHT[k],0)); if(S.lowEdu) total=Math.min(MAX,total+3);
+  const rec={v:2,date:T.date,form:T.form,total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
   H=H.filter(h=>h.date!==T.date).concat([rec]).sort((a,b)=>a.date<b.date?-1:1); store(KEY_HIS,H);
   trend(true);
 };
 
 /* ============ 记录与趋势 ============ */
-const DOM=[["orient","时间和地点",6],["memory","记忆",5],["attention","注意力与计算",6],["visexec","视觉与执行",4],["language","语言",7]];
+const DOM=[["orient","时间和地点",6],["memory","记忆",5],["attention","注意力与计算",6],["visexec","视觉与执行",4],["language","语言",5]];
 function analyse(){
   const real=H.filter(h=>!h.practice);
   const base=real.slice(0,7); const ready=base.length>=7;
@@ -501,8 +521,8 @@ function analyse(){
     const after=real.slice(7);
     const roll=(i,f)=>{const s=after.slice(Math.max(0,i-6),i+1);return avg(s.map(f))};
     let runT=0, runM=0;
-    after.forEach((h,i)=>{ runT = roll(i,x=>x.total)<=baseline-3 ? runT+1 : 0; runM = roll(i,x=>x.dom.memory)<=baseRecall-2 ? runM+1 : 0; });
-    if(runT>=14) alerts.push(["最近两周的分数比平时低","近两周的平均分持续比你最初的水平低 3 分以上。这可能和睡眠、情绪或身体状况有关，也值得在下次看医生时提一下。"]);
+    after.forEach((h,i)=>{ runT = roll(i,x=>x.total)<=baseline-10 ? runT+1 : 0; runM = roll(i,x=>x.dom.memory)<=baseRecall-2 ? runM+1 : 0; });
+    if(runT>=14) alerts.push(["最近两周的分数比平时低","近两周的平均分持续比你最初的水平低 10 分以上。这可能和睡眠、情绪或身体状况有关，也值得在下次看医生时提一下。"]);
     if(runM>=14) alerts.push(["最近两周回忆词语的成绩比平时低","近两周记住的词语平均比你最初的水平少 2 个以上。建议在下次看医生时提一下。"]);
   }
   const week=H.filter(h=>(new Date()-new Date(h.date))/864e5<7);
@@ -514,20 +534,21 @@ function chart(){
   const W=500,Ht=220,pad=34, x=i=>pad+i*(W-pad-10)/Math.max(1,pts.length-1), y=v=>Ht-24-(v/MAX)*(Ht-44);
   const {baseline}=analyse();
   let s=`<svg viewBox="0 0 ${W} ${Ht}" style="width:100%">`;
-  [0,7,14,21,28].forEach(v=>s+=`<line x1="${pad}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#e5ece9"/><text x="${pad-6}" y="${y(v)+5}" text-anchor="end" font-size="13" fill="#8a9692">${v}</text>`);
-  if(baseline!=null) s+=`<rect x="${pad}" width="${W-pad-10}" y="${y(baseline+2)}" height="${y(baseline-2)-y(baseline+2)}" fill="#e1efeb"/><text x="${W-12}" y="${y(baseline+2)-4}" text-anchor="end" font-size="12" fill="#3f7f73">你的平常水平</text>`;
+  [0,20,40,60,80,100].forEach(v=>s+=`<line x1="${pad}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#e5ece9"/><text x="${pad-6}" y="${y(v)+5}" text-anchor="end" font-size="13" fill="#8a9692">${v}</text>`);
+  if(baseline!=null) s+=`<rect x="${pad}" width="${W-pad-10}" y="${y(baseline+7)}" height="${y(baseline-7)-y(baseline+7)}" fill="#e1efeb"/><text x="${W-12}" y="${y(baseline+7)-4}" text-anchor="end" font-size="12" fill="#3f7f73">你的平常水平</text>`;
+  s+=`<line x1="${pad}" x2="${W-10}" y1="${y(90)}" y2="${y(90)}" stroke="#3f7f73" stroke-dasharray="4 4" opacity=".6"/><text x="${pad+4}" y="${y(90)-4}" font-size="12" fill="#3f7f73">90 正常</text><line x1="${pad}" x2="${W-10}" y1="${y(80)}" y2="${y(80)}" stroke="#c08a3e" stroke-dasharray="4 4" opacity=".6"/>`;
   const ra=pts.map((_,i)=>{const s2=pts.slice(Math.max(0,i-6),i+1);return s2.reduce((a,h)=>a+h.total,0)/s2.length});
   s+=`<polyline fill="none" stroke="#3f7f73" stroke-width="3" points="${ra.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>`;
   pts.forEach((h,i)=>s+=`<circle cx="${x(i)}" cy="${y(h.total)}" r="4" fill="${h.practice?"#ccc":"#9cc7bd"}"/>`);
   s+=`<text x="${pad}" y="${Ht-4}" font-size="12" fill="#8a9692">${pts[0].date.slice(5)}</text><text x="${W-10}" y="${Ht-4}" text-anchor="end" font-size="12" fill="#8a9692">${pts[pts.length-1].date.slice(5)}</text></svg>`;
-  return s+`<p class="small muted">圆点是每天的分数，绿线是 7 天平均${baseline!=null?"，浅绿色带是你的平常水平（±2 分）":""}。</p>`;
+  return s+`<p class="small muted">圆点是每天的分数，绿线是 7 天平均${baseline!=null?"，浅绿色带是你的平常水平（±7 分）":""}。</p>`;
 }
 function trend(justDone){
   const last=H[H.length-1], an=analyse();
   const recent=H.slice(-7), avgDom=k=>recent.reduce((a,h)=>a+h.dom[k],0)/recent.length;
-  $app.innerHTML=`${justDone?(setTimeout(()=>speak(TXT.done),150),""):""}${justDone?`<h1>完成了，谢谢你</h1><div class="card"><div class="score">${last.total}<small> / ${MAX}</small></div><p class="muted" style="text-align:center">今天的结果已保存。${last.practice?"第一次是练习，不计入你的平常水平。":""}</p></div>`:`<h1>我的记录</h1>`}
+  $app.innerHTML=`${justDone?(setTimeout(()=>speak(TXT.done),150),""):""}${justDone?`<h1>完成了，谢谢你</h1><div class="card"><div class="score" style="color:${band(last.total)[1]}">${last.total}<small> / 100</small></div><p style="text-align:center;font-size:22px;font-weight:700;color:${band(last.total)[1]};margin:4px 0 8px">${band(last.total)[0]}</p><p>${band(last.total)[2]}</p><p class="small muted">${last.practice?"第一次做可能因为不熟悉，分数会偏低一点。":""}结果已保存。</p></div>`:(()=>{const r7=H.slice(-7),a=Math.round(r7.reduce((x,h)=>x+h.total,0)/r7.length),b=band(a);return `<h1>我的记录</h1><div class="card"><div class="row"><span>最近 ${r7.length} 次平均</span><b style="font-size:30px;color:${b[1]}">${a}</b></div><p style="font-weight:700;color:${b[1]};margin:0 0 6px">${b[0]}</p><p class="small">${b[2]}</p></div>`})()}
   ${justDone?`<div class="card"><b>今天的回顾</b>${last.rev.length?last.rev.map(x=>`<div style="border-top:1px solid var(--line);padding:10px 0 4px;margin-top:8px"><div class="small muted">${x.sec}</div><div>${x.q}</div><div class="small">你的答案：<span style="color:var(--warn)">${x.yours||"（没选）"}</span></div><div class="small">正确答案：<span style="color:var(--accent)"><b>${x.ans}</b></span></div></div>`).join(""):`<p style="margin-top:8px">今天全部答对了，很棒！</p>`}</div>`:""}
-  ${!an.ready?`<div class="card small">再做 ${Math.max(0,7-an.realN)} 次，就能算出你的“平常水平”，之后会和它比较变化。</div>`:""}
+  <div class="card small"><b>分数段怎么看</b><br><span style="color:#3f7f73">90–100 正常范围</span>　<span style="color:#6c9a5b">80–89 基本正常</span><br><span style="color:#c08a3e">65–79 需要留意</span>　<span style="color:#b5683d">65 以下 建议咨询医生</span><br><span class="muted">${an.ready?"另外也会和你自己的平常水平比较，看有没有持续下降。":`再做 ${Math.max(0,7-an.realN)} 次，还会算出你自己的“平常水平”，用来看长期变化。`}</span></div>
   ${an.alerts.map(a=>`<div class="card alert"><h3>${a[0]}</h3><p>${a[1]}</p></div>`).join("")}
   ${H.length>=2?`<div class="card"><b>分数变化</b>${chart()}</div>`:""}
   <div class="card"><b>最近 ${recent.length} 次的各部分表现</b>${DOM.map(([k,n,mx])=>{const v=avgDom(k),p=Math.round(v/mx*100);return `<div class="row"><span>${n}</span><span class="muted small">${v.toFixed(1)} / ${mx}</span></div><div class="track"><i style="width:${Math.max(p,3)}%"></i></div>`}).join("")}</div>
