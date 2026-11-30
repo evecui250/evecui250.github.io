@@ -24,7 +24,7 @@
   .opts.three{grid-template-columns:1fr 1fr 1fr}
   .opt{border:2px solid transparent;background:#fff;border-radius:18px;padding:15px 8px;font-size:21px;font-family:inherit;color:var(--ink);cursor:pointer;text-align:center;box-shadow:0 2px 10px rgba(90,70,40,.07)}
   .opt.sel{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
-  #tap{transition:transform .08s,background .15s,box-shadow .08s;cursor:pointer} #tap:active,#tap.hit{animation:tapflash .35s} @keyframes tapflash{0%{transform:translateY(6px) scale(.96);box-shadow:0 2px 0 var(--accent-dark);background:var(--accent-dark)}100%{transform:none;box-shadow:0 8px 0 var(--accent-dark);background:var(--accent)}}
+  #tap{transition:transform .08s,background .15s,box-shadow .12s;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} #tap:active,#tap.hit{animation:tapflash .35s} @keyframes tapflash{0%{transform:translateY(6px) scale(.96);box-shadow:0 2px 0 var(--accent-dark);background:var(--accent-dark)}100%{transform:none;box-shadow:0 8px 0 var(--accent-dark);background:var(--accent)}}
   input.txt{width:100%;font-size:22px;padding:12px 16px;border-radius:16px;border:2px solid var(--line);font-family:inherit;margin-top:10px;background:#fff}
   input.txt:focus{outline:none;border-color:var(--accent)}
   .top{display:flex;justify-content:space-between;align-items:center;font-size:17px}
@@ -414,7 +414,14 @@ STEP.vigil=()=>{
     frame("找数字",`<div class="big" id="d"></div><button id="tap" style="display:block;margin:10px auto 0;width:min(72vw,280px);height:min(72vw,280px);border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:30px;font-weight:700;font-family:inherit;box-shadow:0 8px 0 #2c5d54;line-height:1.3">看到 ${tgt}<br>就点我</button>`);
     const D=$app.querySelector("#d");
     const TAP=$app.querySelector("#tap");
-    TAP.onclick=()=>{ TAP.classList.remove("hit"); void TAP.offsetWidth; TAP.classList.add("hit"); try{navigator.vibrate&&navigator.vibrate(30)}catch(e){} const i=cur; if(i<0) return; if(seq[i]===tgt){hit[i]=true} else if(!hit[i]){hit[i]=true;extra++} };
+    // 按下的一瞬间就反应（不等 click），并给出明显的变化：变色、下沉、文字变成“点到了”、外面一圈光晕
+    const label=TAP.innerHTML; let fb=null, last=0;
+    const press=e=>{ if(e&&e.cancelable) e.preventDefault(); const now=Date.now(); if(now-last<120) return; last=now;
+      clearTimeout(fb); TAP.innerHTML="点到了"; TAP.style.background="#2c5d54"; TAP.style.transform="translateY(6px) scale(.95)"; TAP.style.boxShadow="0 2px 0 #2c5d54, 0 0 0 14px rgba(79,143,124,.35)";
+      fb=setTimeout(()=>{TAP.innerHTML=label;TAP.style.background="";TAP.style.transform="";TAP.style.boxShadow="";},280);
+      try{navigator.vibrate&&navigator.vibrate(40)}catch(_){}
+      const i=cur; if(i<0) return; if(seq[i]===tgt){hit[i]=true} else if(!hit[i]){hit[i]=true;extra++} };
+    if(window.PointerEvent) TAP.addEventListener("pointerdown",press); else { TAP.addEventListener("touchstart",press,{passive:false}); TAP.addEventListener("mousedown",press); }
     for(let i=0;i<30;i++){ cur=i; D.textContent=seq[i]; await sleep(850); D.innerHTML="&nbsp;"; await sleep(250); }
     cur=-1;
     const missed=seq.filter((d,k)=>d===tgt&&!hit[k]).length, err=missed+extra;
