@@ -74,9 +74,12 @@
 <script>
 /* ============ 数据与工具 ============ */
 const $app = document.getElementById("app");
-const KEY_SET="memcheck-settings-v2", KEY_HIS="memcheck-history-v1";
+const KEY_SET="memcheck-settings-v2", KEY_HIS="memcheck-history-v1", KEY_DEV="memcheck-device-v1";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
-const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){} if(k===KEY_SET||k===KEY_DEV) ckSet(k,v);};
+// 设置和手机编号再存一份到 cookie：有的浏览器（比如微信里）会清掉 localStorage，这样还能找回来
+function ckSet(k,v){try{document.cookie=encodeURIComponent(k)+"="+encodeURIComponent(JSON.stringify(v))+";path=/;max-age=63072000;SameSite=Lax"}catch(e){}}
+function ckGet(k){try{const m=document.cookie.split("; ").find(x=>x.startsWith(encodeURIComponent(k)+"="));return m?JSON.parse(decodeURIComponent(m.split("=").slice(1).join("="))):null}catch(e){return null}}
 const todayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const dayNum=(d=new Date())=>Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(2026,0,1))/864e5);
 function rng(seed){return()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}}
@@ -196,7 +199,7 @@ const WEEK=["星期日","星期一","星期二","星期三","星期四","星期�
 /* ============ 状态 ============ */
 let S, H, T; // settings, history, today's run
 document.addEventListener("click",e=>{if(!window.__spk&&e.target.closest("button")){window.__spk=1;unlockSpeech()}},true);
-function boot(){ S=load(KEY_SET,null); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h); S?home():setup(); }
+function boot(){ S=load(KEY_SET,null)||ckGet(KEY_SET); if(S) store(KEY_SET,S); if(!load(KEY_DEV,null)&&ckGet(KEY_DEV)) store(KEY_DEV,ckGet(KEY_DEV)); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h); S?home():setup(); }
 
 /* ============ 首次设置 ============ */
 function setup(){
@@ -234,7 +237,7 @@ function home(){
     box.innerHTML=`<div class="card" style="max-width:420px;width:100%"><h2>清空所有记录？</h2><p>所有的分数、历史和设置都会删除，<b>不能恢复</b>。之后会从第一次设置开始。</p><button class="btn" id="w-yes" style="background:#b5683d">确认清空</button><button class="btn ghost" id="w-no">取消</button></div>`;
     document.body.appendChild(box);
     box.querySelector("#w-no").onclick=()=>box.remove();
-    box.querySelector("#w-yes").onclick=()=>{try{localStorage.removeItem(KEY_SET);localStorage.removeItem(KEY_HIS)}catch(e){};location.reload()};
+    box.querySelector("#w-yes").onclick=()=>{try{localStorage.removeItem(KEY_SET);localStorage.removeItem(KEY_HIS);document.cookie=encodeURIComponent(KEY_SET)+"=;path=/;max-age=0"}catch(e){};location.reload()};
   };
 }
 
@@ -267,7 +270,6 @@ function makePicks(r){
     shape:SHAPES[pickFresh(idx(SHAPES.length),1,"shape",4,r)[0]], vigil:pickFresh([1,3,5,7],1,"vigil",2,r)[0], trailSeed:Math.floor(r()*1e6)};
 }
 /* ============ 匿名上传分数（同一部手机 = 同一个人，不含姓名和位置） ============ */
-const KEY_DEV="memcheck-device-v1";
 function deviceId(){ let d=load(KEY_DEV,null); if(!d){ d="d"+Date.now().toString(36)+Math.random().toString(36).slice(2,10); store(KEY_DEV,d);} return d; }
 function upload(rec){
   const body=JSON.stringify({p_device:deviceId(),p_date:rec.date,p_total:rec.total,p_dom:rec.dom,p_sc:rec.sc,p_ctx:rec.ctx,p_low_edu:!!S.lowEdu,p_practice:!!rec.practice,p_secs:rec.secs||0});
