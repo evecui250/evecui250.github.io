@@ -199,7 +199,35 @@ const WEEK=["星期日","星期一","星期二","星期三","星期四","星期�
 /* ============ 状态 ============ */
 let S, H, T; // settings, history, today's run
 document.addEventListener("click",e=>{if(!window.__spk&&e.target.closest("button")){window.__spk=1;unlockSpeech()}},true);
-function boot(){ S=load(KEY_SET,null)||ckGet(KEY_SET); if(S) store(KEY_SET,S); if(!load(KEY_DEV,null)&&ckGet(KEY_DEV)) store(KEY_DEV,ckGet(KEY_DEV)); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h); S?home():setup(); }
+function boot(){ S=load(KEY_SET,null)||ckGet(KEY_SET); if(S) store(KEY_SET,S); if(!load(KEY_DEV,null)&&ckGet(KEY_DEV)) store(KEY_DEV,ckGet(KEY_DEV)); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h); unlocked()?(S?home():setup()):gate(); }
+
+/* ============ 兑换码 ============ */
+const KEY_UNL="memcheck-unlock-v1";
+// 通用码在本机验证（只存指纹，不存原码）；换码时更新这里
+const LOCAL_CODES=["d7e1667636996d550757858c6b2d7a637ce3896b1afd0dba133000a0c6b8f1a7"];
+// 已经在用的老用户（有设置或记录）直接放行
+function unlocked(){ return !!(load(KEY_UNL,null)||ckGet(KEY_UNL)||S||H.length); }
+async function codeOk(c){ try{ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("spello:"+c));
+  return LOCAL_CODES.includes([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")); }catch(e){ return null; } }
+function gate(){
+  $app.innerHTML=`<img src="img/hero.webp" alt="" style="width:100%;display:block;border-radius:28px 28px 0 0;margin-top:4px;aspect-ratio:3/2;object-fit:cover"><div class="hero" style="border-radius:0 0 28px 28px;margin-top:0"><h1>你好</h1><p class="muted" style="margin:0">请输入兑换码，只需要输入一次。</p>
+  <input class="txt" id="codeIn" placeholder="输入兑换码" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-align:center;letter-spacing:2px;text-transform:uppercase">
+  <button class="btn" id="codeGo">确定</button>
+  <p id="codeMsg" style="min-height:24px;color:var(--warn);text-align:center;margin:12px 0 0"></p></div>
+  <p class="foot">兑换码随商品一起发送，没收到的话请联系卖家</p>`;
+  const inp=$app.querySelector("#codeIn"), go=$app.querySelector("#codeGo"), msg=$app.querySelector("#codeMsg");
+  go.onclick=async()=>{
+    const c=inp.value.toUpperCase().replace(/\s+/g,"");
+    if(!c){ msg.textContent="请先输入兑换码"; return; }
+    const ok=await codeOk(c);
+    if(ok===false){ msg.textContent="兑换码不对，请再检查一下"; return; }
+    if(ok===null){ msg.textContent="这个浏览器打不开，请换一个浏览器试试"; return; }
+    store(KEY_UNL,c); ckSet(KEY_UNL,c);
+    try{ fetch("/api/rpc/redeem_code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p_code:c,p_device:deviceId(),p_quiz:"memory"}),keepalive:true}).catch(()=>{}); }catch(e){}
+    S?home():setup();
+  };
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter") go.click(); });
+}
 
 /* ============ 首次设置 ============ */
 function setup(){
