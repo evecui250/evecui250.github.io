@@ -199,7 +199,7 @@ const WEEK=["星期日","星期一","星期二","星期三","星期四","星期�
 /* ============ 状态 ============ */
 let S, H, T; // settings, history, today's run
 document.addEventListener("click",e=>{if(!window.__spk&&e.target.closest("button")){window.__spk=1;unlockSpeech()}},true);
-function boot(){ S=load(KEY_SET,null)||ckGet(KEY_SET); if(S) store(KEY_SET,S); if(!load(KEY_DEV,null)&&ckGet(KEY_DEV)) store(KEY_DEV,ckGet(KEY_DEV)); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h); unlocked()?(S?home():setup()):gate(); }
+function boot(){ S=load(KEY_SET,null)||ckGet(KEY_SET); if(S) store(KEY_SET,S); if(!load(KEY_DEV,null)&&ckGet(KEY_DEV)) store(KEY_DEV,ckGet(KEY_DEV)); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h).map(h=>h.v===3?{...h,v:4,dom:{...h.dom,orient:Math.max(0,h.dom.orient-1)},sc:{...h.sc,orient:Math.max(0,(h.sc.orient??1)-1)}}:h); unlocked()?(S?home():setup()):gate(); }
 
 /* ============ 兑换码 ============ */
 const KEY_UNL="memcheck-unlock-v1";
@@ -273,7 +273,7 @@ function home(){
 const STEPS=["context","orient","learn","digits","vigil","serial","trail","clock","shape","naming","sentence","recall","done"];
 const MAX=100;
 // 各部分在 100 分里的权重
-const WEIGHT={orient:20,memory:25,attention:25,visexec:15,language:15}, DMAX={orient:6,memory:3,attention:6,visexec:4,language:5};
+const WEIGHT={orient:20,memory:25,attention:25,visexec:15,language:15}, DMAX={orient:5,memory:3,attention:6,visexec:4,language:5};
 // 分数段（参考 MoCA/MMSE 的常用界值，按本测验的难度换算；仅供参考）
 function band(v){
   if(v>=85) return ["正常范围","#4f8f7c","各部分都在正常范围。保持每天的习惯，关注长期变化就好。"];
@@ -365,8 +365,7 @@ STEP.orient=()=>{
     [ORIENT_Q[1],Array.from({length:12},(_,i)=>`${i+1}月`),`${now.getMonth()+1}月`,"three"],
     [ORIENT_Q[2],(()=>{const d=now.getDate(),dim=new Date(y,now.getMonth()+1,0).getDate();let a=[d];for(const o of [-3,-2,-1,1,2,3,4,-4])if(a.length<6&&d+o>=1&&d+o<=dim)a.push(d+o);return a.sort((x,z)=>x-z).map(n=>n+"号")})(),now.getDate()+"号","three"],
     [ORIENT_Q[3],WEEK.slice(1).concat(WEEK[0]),WEEK[now.getDay()],"two"],
-    [S.city in PROVINCE?ORIENT_Q[5]:ORIENT_Q[4],cityOpts,S.city,"two"],
-    [ORIENT_Q[6],PLACES,"__place","two"]];
+    [S.city in PROVINCE?ORIENT_Q[5]:ORIENT_Q[4],cityOpts,S.city,"two"]];
   let k=0, pts=0;
   const ask=()=>{
     if(k>=Q.length){T.sc.orient=pts;return next();}
@@ -378,8 +377,7 @@ STEP.orient=()=>{
       $app.querySelector("#n").oninput=e=>{pick=e.target.value;$app.querySelector("#ok").disabled=!pick};
     } else choice($app.querySelector("#o"),opts,cls,i=>{pick=opts[i];$app.querySelector("#ok").disabled=false},true);
     $app.querySelector("#ok").onclick=()=>{
-      if(ans==="__place") pts+= (pick!=="其他地方")?1:0;   // 地点无法自动核对，只要选了明确的地点就算对
-      else if(pick===ans) pts++; else miss("时间和地点",q,pick,ans);
+      if(pick===ans) pts++; else miss("时间和地点",q,pick,ans);
       k++; ask();
     };
   };
@@ -608,14 +606,14 @@ STEP.done=()=>{
   const sc=T.sc;
   const dom={orient:sc.orient, memory:sc.recall, attention:sc.digits+sc.vigil+sc.serial, visexec:sc.trail+sc.clock+sc.shape, language:sc.naming+sc.sentence};
   let total=Math.round(Object.keys(WEIGHT).reduce((a,k)=>a+dom[k]/DMAX[k]*WEIGHT[k],0)); if(S.lowEdu) total=Math.min(MAX,total+3);
-  const rec={v:3,secs:Math.round((Date.now()-T.t0)/1000),date:T.date,picks:{w:T.P.w,naming:T.P.naming},total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
+  const rec={v:4,secs:Math.round((Date.now()-T.t0)/1000),date:T.date,picks:{w:T.P.w,naming:T.P.naming},total,dom,sc,ctx:T.ctx,extra:T.extra,rev:T.rev,practice:H.filter(h=>h.date!==T.date).length===0};
   try{upload(rec)}catch(e){}
   H=H.filter(h=>h.date!==T.date).concat([rec]).sort((a,b)=>a.date<b.date?-1:1); store(KEY_HIS,H);
   trend(true);
 };
 
 /* ============ 记录与趋势 ============ */
-const DOM=[["orient","时间和地点",6],["memory","记忆",3],["attention","注意力与计算",6],["visexec","视觉与执行",4],["language","语言",5]];
+const DOM=[["orient","时间和地点",5],["memory","记忆",3],["attention","注意力与计算",6],["visexec","视觉与执行",4],["language","语言",5]];
 function ring(v,size=150){
   const b=band(v), r=size/2-size*0.07, c=2*Math.PI*r, w=size*0.08;
   return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#f1ebe2" stroke-width="${w}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${b[1]}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/><text x="50%" y="${size/2+size*0.12}" text-anchor="middle" font-size="${size*0.34}" font-weight="700" fill="${b[1]}">${v}</text></svg>`;
@@ -635,7 +633,7 @@ function analyse(){
     if(runM>=14) alerts.push(["最近两周回忆词语的成绩比平时低","近两周记住的词语平均比你最初的水平少 1 个以上。建议在下次看医生时提一下。"]);
   }
   const week=H.filter(h=>(new Date()-new Date(h.date))/864e5<7);
-  if(week.filter(h=>h.sc.orient<=4).length>=3) alerts.push(["这一周有几天答错了日期或地点","最近 7 天里有 3 天以上，在“时间和地点”部分答错了 2 题或更多。建议和家人或医生聊一聊。"]);
+  if(week.filter(h=>h.sc.orient<=3).length>=3) alerts.push(["这一周有几天答错了日期或城市","最近 7 天里有 3 天以上，在“时间和地点”部分答错了 2 题或更多。建议和家人或医生聊一聊。"]);
   return {baseline,ready,alerts,realN:real.length};
 }
 function chart(){
