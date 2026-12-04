@@ -835,7 +835,7 @@ function showResult(ans, time){
           return `<div class="fb${i===0?" dom":""}${i===3?" inf":""}"><b>${i===0?"天性":(v!=null?v:"–")}</b>
             <div class="fb-track"><i style="height:${h}%"></i></div>
             <span>${f}</span><em class="fn-cn">${FN_NAME[f]}</em><small>${["天生最强","第二","第三","劣势"][i]}</small></div>`;}).join("")}</div>
-                <p style="margin-top:10px">目前分数最低的是 <b>${lo} ${FN_NAME[lo]}</b>（${lowFn.v} 分）：${FN_MEAN[lo]}${lo===inf?"它也是你类型的劣势功能，压力大时最容易失控，也最有成长空间。":`按理论你的劣势功能是 ${inf}，但从你的回答看，${lo} 现在更需要练。`}</p>
+                <p style="margin-top:10px">目前分数最低的是 <b>${lo} ${FN_NAME[lo]}</b>（${lowFn.v} 分）：${FN_MEAN[lo]}${lo===inf?"它也是你类型的劣势功能，压力大时最容易失控，也最有成长空间。":""}</p>
                 <p style="margin-top:8px"><b>怎么练：</b>${FN_GROW[lo]}</p>
         </div>`;})():""}
       <div class="card"><h3>七个方面</h3>${rows}
