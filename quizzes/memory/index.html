@@ -76,7 +76,8 @@
 const $app = document.getElementById("app");
 const KEY_SET="memcheck-settings-v2", KEY_HIS="memcheck-history-v1", KEY_DEV="memcheck-device-v1";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
-const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){} if(k===KEY_SET||k===KEY_DEV) ckSet(k,v);};
+const PREVIEW=new URLSearchParams(location.search).has("preview");
+const store=(k,v)=>{if(PREVIEW)return; try{localStorage.setItem(k,JSON.stringify(v))}catch(e){} if(k===KEY_SET||k===KEY_DEV) ckSet(k,v);};
 // 设置和手机编号再存一份到 cookie：有的浏览器（比如微信里）会清掉 localStorage，这样还能找回来
 function ckSet(k,v){try{document.cookie=encodeURIComponent(k)+"="+encodeURIComponent(JSON.stringify(v))+";path=/;max-age=63072000;SameSite=Lax"}catch(e){}}
 function ckGet(k){try{const m=document.cookie.split("; ").find(x=>x.startsWith(encodeURIComponent(k)+"="));return m?JSON.parse(decodeURIComponent(m.split("=").slice(1).join("="))):null}catch(e){return null}}
@@ -199,7 +200,7 @@ const WEEK=["星期日","星期一","星期二","星期三","星期四","星期�
 /* ============ 状态 ============ */
 let S, H, T; // settings, history, today's run
 document.addEventListener("click",e=>{if(!window.__spk&&e.target.closest("button")){window.__spk=1;unlockSpeech()}},true);
-function boot(){ S=load(KEY_SET,null)||ckGet(KEY_SET); if(S) store(KEY_SET,S); if(!load(KEY_DEV,null)&&ckGet(KEY_DEV)) store(KEY_DEV,ckGet(KEY_DEV)); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h).map(h=>h.v===3?{...h,v:4,dom:{...h.dom,orient:Math.max(0,h.dom.orient-1)},sc:{...h.sc,orient:Math.max(0,(h.sc.orient??1)-1)}}:h); unlocked()?(S?home():setup()):gate(); }
+function boot(){ if(PREVIEW) return previewMode(); S=load(KEY_SET,null)||ckGet(KEY_SET); if(S) store(KEY_SET,S); if(!load(KEY_DEV,null)&&ckGet(KEY_DEV)) store(KEY_DEV,ckGet(KEY_DEV)); if(S&&S.seed==null){S.seed=Math.floor(Math.random()*7000);store(KEY_SET,S);} H=load(KEY_HIS,[]).map(h=>h.v?h:{...h,v:2,total:Math.min(100,Math.round(h.total/30*100)),dom:{...h.dom,language:Math.min(5,Math.round((h.dom.language||0)*5/9))}}).map(h=>h.v===2?{...h,v:3,dom:{...h.dom,memory:Math.round(h.dom.memory*3/5)}}:h).map(h=>h.v===3?{...h,v:4,dom:{...h.dom,orient:Math.max(0,h.dom.orient-1)},sc:{...h.sc,orient:Math.max(0,(h.sc.orient??1)-1)}}:h); unlocked()?(S?home():setup()):gate(); }
 
 /* ============ 兑换码 ============ */
 const KEY_UNL="memcheck-unlock-v1";
@@ -300,6 +301,7 @@ function makePicks(r){
 /* ============ 匿名上传分数（同一部手机 = 同一个人，不含姓名和位置） ============ */
 function deviceId(){ let d=load(KEY_DEV,null); if(!d){ d="d"+Date.now().toString(36)+Math.random().toString(36).slice(2,10); store(KEY_DEV,d);} return d; }
 function upload(rec){
+  if(PREVIEW) return;
   const body=JSON.stringify({p_device:deviceId(),p_date:rec.date,p_total:rec.total,p_dom:rec.dom,p_sc:rec.sc,p_ctx:rec.ctx,p_low_edu:!!S.lowEdu,p_practice:!!rec.practice,p_secs:rec.secs||0});
   const SB="https://mjsgcvuyousczqexxszs.supabase.co", KEYP="sb_publishable_WEmGQIZnbWUMSXm9oKSWdQ_l7tDrIIE";
   const h={"Content-Type":"application/json","apikey":KEYP};
@@ -668,6 +670,34 @@ function trend(justDone){
   <button class="btn ghost noprint" onclick="window.print()">打印给医生看</button>
   <p class="foot">仅用于在家记录变化，不能代替医生诊断，也不能换算成医院量表的分数。<br>如果出现突然的糊涂、迷路或说话困难，请尽快就医。</p>`;
   window.scrollTo(0,0);
+}
+
+/* ============ 预览模式：网址加 ?preview=1，看不同分数、不同记录天数的结果页（不保存、不上传） ============ */
+function previewMode(){
+  S={city:"北京",lowEdu:false,created:todayKey(),seed:1};
+  let lvl=0, days=1; const LV=[["正常",.95],["基本正常",.82],["留意",.68],["咨询医生",.5]], DAYS=[[1,"第 1 次"],[7,"一周"],[30,"一个月（后来下降）"]];
+  const r=rng(7);
+  const mk=(p,date,i)=>{ const dom={}; for(const k in DMAX) dom[k]=Math.max(0,Math.min(DMAX[k],Math.round(DMAX[k]*(p+(r()-.5)*.25))));
+    const total=Math.round(Object.keys(WEIGHT).reduce((a,k)=>a+dom[k]/DMAX[k]*WEIGHT[k],0));
+    const rev=total<100?[["回忆三个词","开头记的三个词","苹果、汽车","桌子、苹果、红色"],["时间和地点","今天是星期几？","星期三","星期四"],["数字记忆","倒着点数字","5-2-8","8-2-5"]].slice(0,total>=85?1:total>=70?2:3).map(([sec,q,yours,ans])=>({sec,q,yours,ans})):[];
+    return {v:4,date,total,dom,sc:{orient:dom.orient},ctx:{sleep:Math.floor(r()*2),mood:Math.floor(r()*2)},rev,secs:300,practice:i===0}; };
+  const render=()=>{
+    const p=LV[lvl][1], n=DAYS[days][0], t=new Date(); H=[];
+    for(let i=0;i<n;i++){ const d=new Date(t); d.setDate(t.getDate()-(n-1-i));
+      const pp = n===30 ? (i<7?.95:i<14?.92:p) : p;   // 一个月：先在正常水平，后来降到所选的水平
+      H.push(mk(pp,todayKey(d),i)); }
+    trend(true); window.scrollTo(0,0);
+    bar.querySelectorAll("[data-l]").forEach(b=>b.style.background=+b.dataset.l===lvl?"#ddd":"#f6f6f6");
+    bar.querySelectorAll("[data-d]").forEach(b=>b.style.background=+b.dataset.d===days?"#ddd":"#f6f6f6");
+  };
+  const bs="font-size:14px;padding:6px 9px;border:1px solid #ccc;border-radius:8px;background:#f6f6f6;font-family:inherit;cursor:pointer";
+  const bar=document.createElement("div");
+  bar.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:999;background:#fff;border-top:1px solid #ddd;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;box-shadow:0 -4px 12px rgba(0,0,0,.08)";
+  bar.innerHTML=LV.map((x,i)=>`<button data-l="${i}" style="${bs}">${x[0]}</button>`).join("")+`<span style="width:100%;height:0"></span>`+DAYS.map((x,i)=>`<button data-d="${i}" style="${bs}">${x[1]}</button>`).join("")+`<span style="color:#888;font-size:12px">预览，不保存</span>`;
+  bar.onclick=e=>{const b=e.target.closest("button"); if(!b) return; if(b.dataset.l!=null) lvl=+b.dataset.l; else days=+b.dataset.d; render();};
+  document.body.appendChild(bar); document.body.style.paddingBottom="110px";
+  window.home=()=>render();   // 预览里“回首页”就是重新显示结果
+  render();
 }
 
 boot();
