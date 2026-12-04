@@ -299,6 +299,24 @@ const SHARED = [
 // “另一面”：按所选类型的字母，问能不能用好相反的倾向（问习惯和能力，不问“最近”）
 // 荣格的八种认知功能：每种写 4 句“用得好的表现”
 const FN_NAME = {Ni:"内倾直觉",Ne:"外倾直觉",Si:"内倾感觉",Se:"外倾感觉",Ti:"内倾思维",Te:"外倾思维",Fi:"内倾情感",Fe:"外倾情感"};
+const FN_MEAN = {
+  Te:"用客观标准把事情组织起来、推进到结果，比如定目标、排优先级、按时交付。",
+  Ti:"在心里搭一套自洽的逻辑，弄清“为什么”，不被一时的说法带着走。",
+  Fe:"感知场合里每个人的情绪和关系，让大家相处得舒服。",
+  Fi:"清楚自己真正在乎什么，按内心的价值做选择。",
+  Ne:"从一件事联想到很多可能，看见新的组合和机会。",
+  Ni:"透过表面看到趋势和本质，知道事情会往哪里走。",
+  Se:"敏锐地感受当下的环境和身体，敢于马上行动。",
+  Si:"记得过去的经验和细节，把日常和身体照顾得稳定。"};
+const FN_GROW = {
+  Te:"每天开工前写下最重要的一件事和完成时间；做决定时先问“标准是什么、下一步谁来做”。",
+  Ti:"遇到一个观点，先用自己的话把推理一步步写出来；挑一个你一直“觉得对”的结论，试着找出它的漏洞。",
+  Fe:"聊天时多问一句“你那时候什么感受”；每周主动向一个人表达感谢或关心。",
+  Fi:"做决定前问自己“抛开别人怎么看，我真的想要吗”；睡前写下今天让你心动或不舒服的一件事，以及为什么。",
+  Ne:"遇到问题先逼自己想出三种不同的做法再选；每周尝试一件没做过的小事。",
+  Ni:"每周留半小时不被打扰，问自己“这些事背后真正的规律是什么”；做事前先想清楚一年后想到哪里。",
+  Se:"每天做一件需要全身投入的事，比如运动、做饭，或散步时专心看周围；想太多时，先动手做五分钟。",
+  Si:"给自己一个小而固定的作息，比如固定的睡前仪式；做完一件事花两分钟记下哪些做法有效，下次照着来。"};
 const FN_DESC = {Ni:"看见趋势和深层意义",Ne:"发现各种新可能",Si:"积累经验、照顾好身体和日常",Se:"活在当下、动手去做",Ti:"把道理想清楚",Te:"把事情推进、落地",Fi:"清楚自己真正在乎什么",Fe:"感受和照顾他人的情绪"};
 const FN_ITEMS = {
   Ni:["我能从零散的信息里，看出事情大概会往哪里发展","我会给自己留出安静的时间，想想这一切意味着什么","我能相信自己的直觉，哪怕一时说不出理由","我能放下眼前的小事，专注在长远真正重要的目标上"],
@@ -781,6 +799,8 @@ function showResult(ans, time){
   const sorted = modScores.map((s,i)=>({s,i})).filter(x=>x.s!==null&&!MODULES[x.i].hidden).sort((a,b)=>a.s-b.s);
   const weak = sorted.slice(0,2).filter(x=>x.s<80);
   const strong = sorted[sorted.length-1];
+  // 实际分数最低的功能（同分时取位置靠后的，即更接近劣势功能的）
+  const lowFn = (TYPE&&STACKS[TYPE]) ? ["aux","ter","inf"].map((r,i)=>({r,f:STACKS[TYPE][i+1],v:roleScores[r]})).filter(x=>x.v!=null).reduce((a,b)=>b.v<=a.v?b:a,{v:Infinity}) : null;
 
   $("result").innerHTML = `<div class="fade">
     <div class="top">
@@ -809,19 +829,19 @@ function showResult(ans, time){
       ${T?"":`<div class="card no-img"><p>${st.text}</p></div>`}
       ${faked?`<div class="card soft no-img"><h3>一个小发现</h3><p>${LIE_NOTE}</p></div>`:""}
       ${care?`<div class="card soft no-img"><h3>想对你说</h3><p>${CARE_NOTE}</p></div>`:""}
-      ${TYPE&&STACKS[TYPE]&&roleScores.inf!=null?(()=>{const st4=STACKS[TYPE], inf=st4[3], sc=roleScores.inf;
-        const lvl = sc>=70?"已经练得不错了":sc>=45?"正在慢慢变强":"还有很大的空间";
+      ${TYPE&&STACKS[TYPE]&&roleScores.inf!=null?(()=>{const st4=STACKS[TYPE], inf=st4[3], lo=lowFn.f;
         return `<div class="card"><h3>你的认知功能</h3>
         <div class="fnbars">${st4.map((f,i)=>{const r=["","aux","ter","inf"][i], v=r?roleScores[r]:null, h=i===0?100:Math.max(v||0,6);
           return `<div class="fb${i===0?" dom":""}${i===3?" inf":""}"><b>${i===0?"天性":(v!=null?v:"–")}</b>
             <div class="fb-track"><i style="height:${h}%"></i></div>
-            <span>${f}</span><em class="fn-cn">${FN_NAME[f]}</em><small>${["天生最强","第二","第三","最弱"][i]}</small></div>`;}).join("")}</div>
-                <p style="margin-top:10px">你最弱的是 <b>${inf}</b>（${FN_DESC[inf]}），它${lvl}。这一面压力大时最容易失控，也最有成长空间。</p>
+            <span>${f}</span><em class="fn-cn">${FN_NAME[f]}</em><small>${["天生最强","第二","第三","劣势"][i]}</small></div>`;}).join("")}</div>
+                <p style="margin-top:10px">目前分数最低的是 <b>${lo} ${FN_NAME[lo]}</b>（${lowFn.v} 分）：${FN_MEAN[lo]}${lo===inf?"它也是你类型的劣势功能，压力大时最容易失控，也最有成长空间。":`按理论你的劣势功能是 ${inf}，但从你的回答看，${lo} 现在更需要练。`}</p>
+                <p style="margin-top:8px"><b>怎么练：</b>${FN_GROW[lo]}</p>
         </div>`;})():""}
       <div class="card"><h3>七个方面</h3>${rows}
         <p class="row-note" style="margin-top:12px">你最成熟的一面是「${MODULES[strong.i].name}」。</p>
       </div>
-      ${weak.length?`<div class="card soft no-img"><h3>下一步可以练习</h3>${weak.map(w=>{const k=MODULES[w.i].key; const tip=(k==="balance"&&TYPE&&STACKS[TYPE])?`多练习你的劣势功能${FN_NAME[STACKS[TYPE][3]]}，比如：“${FN_ITEMS[STACKS[TYPE][3]][0]}”。每周刻意做一次，哪怕很小。`:DIM_TIPS[k]; return `<p><b>${MODULES[w.i].name}：</b>${tip}</p>`;}).join("")}</div>`:""}
+      ${weak.length?`<div class="card soft no-img"><h3>下一步可以练习</h3>${weak.map(w=>{const k=MODULES[w.i].key; const tip=(k==="balance"&&TYPE&&STACKS[TYPE])?(lowFn&&lowFn.f?`多练你的${FN_NAME[lowFn.f]}，按上面“怎么练”每周刻意做一次，哪怕很小。`:DIM_TIPS[k]):DIM_TIPS[k]; return `<p><b>${MODULES[w.i].name}：</b>${tip}</p>`;}).join("")}</div>`:""}
       <div class="brand no-img">test.spelloapp.com/jieduan</div>
     </div>
     <button class="btn" id="saveBtn" style="margin-top:24px">保存结果图片</button>
