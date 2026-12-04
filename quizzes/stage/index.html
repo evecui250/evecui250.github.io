@@ -829,13 +829,14 @@ function showResult(ans, time){
       ${T?"":`<div class="card no-img"><p>${st.text}</p></div>`}
       ${faked?`<div class="card soft no-img"><h3>一个小发现</h3><p>${LIE_NOTE}</p></div>`:""}
       ${care?`<div class="card soft no-img"><h3>想对你说</h3><p>${CARE_NOTE}</p></div>`:""}
-      ${TYPE&&STACKS[TYPE]&&roleScores.inf!=null?(()=>{const st4=STACKS[TYPE], inf=st4[3], lo=lowFn.f;
+      ${TYPE&&STACKS[TYPE]&&roleScores.inf!=null?(()=>{const st4=STACKS[TYPE], inf=st4[3], lo=lowFn.f, dm=st4[0], hiR=["aux","ter","inf"].map((r,i)=>({f:st4[i+1],v:roleScores[r]})).filter(x=>x.v!=null).reduce((a,b)=>b.v>a.v?b:a), hi=hiR.f!==lo?hiR.f:null;
         return `<div class="card"><h3>你的认知功能</h3>
         <div class="fnbars">${st4.map((f,i)=>{const r=["","aux","ter","inf"][i], v=r?roleScores[r]:null, h=i===0?100:Math.max(v||0,6);
           return `<div class="fb${i===0?" dom":""}${i===3?" inf":""}"><b>${i===0?"天性":(v!=null?v:"–")}</b>
             <div class="fb-track"><i style="height:${h}%"></i></div>
             <span>${f}</span><em class="fn-cn">${FN_NAME[f]}</em><small>${["天生最强","第二","第三","劣势"][i]}</small></div>`;}).join("")}</div>
-                <p style="margin-top:10px">目前分数最低的是 <b>${lo} ${FN_NAME[lo]}</b>（${lowFn.v} 分）：${FN_MEAN[lo]}${lo===inf?"它也是你类型的劣势功能，压力大时最容易失控，也最有成长空间。":""}</p>
+                <p style="margin-top:10px">你最擅长的是 <b>${dm} ${FN_NAME[dm]}</b>${hi?` 和 <b>${hi} ${FN_NAME[hi]}</b>`:""}，说明你${hi?`既能${FN_DESC[dm]}，又能${FN_DESC[hi]}`:`天生善于${FN_DESC[dm]}`}。</p>
+                <p style="margin-top:8px">目前分数最低的是 <b>${lo} ${FN_NAME[lo]}</b>（${lowFn.v} 分）：${FN_MEAN[lo]}</p>
                 <p style="margin-top:8px"><b>怎么练：</b>${FN_GROW[lo]}</p>
         </div>`;})():""}
       <div class="card"><h3>七个方面</h3>${rows}
