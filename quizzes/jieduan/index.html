@@ -208,7 +208,7 @@
     <div class="hero hero-cover"><img src="img/cover.webp" alt=""></div>
     <h1 class="serif center">你的人格，<br>修炼到<em>第几阶</em>了？</h1>
     <div class="chips" id="pie"></div>
-    <div class="note">先选你的类型，再答 35 道题，约 7 分钟。<br>部分题目会根据你类型的认知功能定制。</div>
+    <div class="note">先选你的类型，再答 32 道题，约 7 分钟。<br>部分题目会根据你类型的认知功能定制。</div>
     <div id="gate" class="gate hidden">
       <input id="codeInput" class="code-input" placeholder="输入兑换码" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button class="btn" id="redeemBtn">验证并开始</button>
@@ -256,10 +256,9 @@ const L = (q,m,extra={})=>({kind:"likert",q,m,...extra});
 const C = (q,opts)=>({kind:"choice",q,o:opts});
 
 const SHARED = [
-  { name:"了解自己", key:"aware", qs:[
+  { name:"知行合一", key:"aware", qs:[
     L("我能说出自己在关系里反复出现的模式","H"),
     L("我很少需要反省，因为我做事一般没什么问题","L"),
-    L("想弄清楚自己的时候，我常常越想越乱","M"),
     L("我想得很多，但很少真正去做","M"),
   ]},
   { name:"管理情绪", key:"emotion", qs:[
@@ -269,7 +268,6 @@ const SHARED = [
     L("我常常被焦虑困住，脑子停不下来","M"),
   ]},
   { name:"看待生活", key:"view", qs:[
-    L("我相信事情总会好起来，不太去想太深","L"),
     L("我常常觉得很多事情没什么意义","M",{care:true}),
     L("我见过生活的难，但依然愿意热爱它","H"),
     C("下雪天，看到维修工人在寒风里修路灯，你心里想的是？",[
@@ -277,8 +275,8 @@ const SHARED = [
   ]},
   { name:"对待他人", key:"open", qs:[
     L("在亲密关系里，我常常需要对方证明他爱我","L"),
-    C("很亲近的人伤了你的心，事后真诚道歉，你会？",[
-      ["很难原谅，之后会慢慢疏远他",1],["原谅了，但心里还会记一阵",2],["说出自己的感受，然后真心原谅",3],["原谅了，但会保持距离，不再像以前那样信任",3]]),
+    C("很亲近的人故意伤害了你，道歉后又故意伤害了你一次，再次真诚道歉，你会？",[
+      ["很难原谅，之后会慢慢疏远他",1],["原谅了，但心里还会记一阵",2],["说出自己的感受，然后真心原谅，和好如初",2],["原谅了，但会保持距离，不再像以前那样信任",3]]),
     L("（如果有）想起曾经深深伤害过我的事，我会一遍遍回想细节，让自己再难受一次","L"),
   ]},
   { name:"内心安稳", key:"inner", qs:[
@@ -355,17 +353,16 @@ const TYPE_QS = [
   ["JP","面对截止日期，你通常？",["提前完成才安心","J"],["最后几天效率最高","P"]],
 ].map(([axis,q,a,b])=>({kind:"choice",q,axis,o:[[a[0],null,null,"skip",a[1]],[b[0],null,null,"skip",b[1]]]}));
 
-// 测谎题：只有“完美的人”才会全选很符合
+// 测谎题：3 道里有 2 道选“很符合”，才算在挑理想答案
 const LIE = [
   L("我从来没有对别人发过脾气","lie"),
   L("我从来不会在背后议论别人","lie"),
   L("不管发生什么，我都能保持情绪稳定","lie"),
-  L("我对每个人都一样友善","lie"),
 ];
 
 function toOptions(item){
   if(item.kind==="likert"){
-    if(item.m==="lie") return LIKERT.map((l,a)=>[l,null,(a<=1?"lie":null),"skip"]);
+    if(item.m==="lie") return LIKERT.map((l,a)=>[l,null,(a===0?"lie":null),"skip"]);
     return LIKERT.map((l,a)=>[l,a]);     // 存认同程度，计分时再换算
   }
   return item.o;
@@ -517,7 +514,7 @@ const STAGES = [
     text:"你既能发挥自己的天性，也能在需要时用好另一面，还能坦然接纳自己不那么光彩的部分。荣格说，成长的目标是完整，而不是完美。你不再被人格标签限制，而是把它当成了解自己的工具。" },
 ];
 
-const LIE_NOTE = "你的回答里有几处“完美答案”，比如从不发脾气、对每个人都一样友善。荣格把这叫作“人格面具”：我们太想成为理想中的自己，反而看不见真实的自己。所以这次结果最高显示到中高阶。成长，往往是从摘下面具、承认自己不完美开始的。";
+const LIE_NOTE = "你的回答里有几处“完美答案”，比如从不发脾气、从不议论别人。荣格把这叫作“人格面具”：我们太想成为理想中的自己，反而看不见真实的自己。所以这次结果最高显示到中高阶。成长，往往是从摘下面具、承认自己不完美开始的。";
 
 const CARE_NOTE = "你提到常常觉得很多事情没什么意义。这种感觉很多人都经历过，它不是缺点，也不代表你“阶段低”。如果它持续了很久、让你很累，不妨找一个信任的好朋友，或者一位心理咨询师聊聊。你不需要一个人扛着。";
 
