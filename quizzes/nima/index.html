@@ -412,6 +412,10 @@ const WORDS = [
     if (location.hash === "#news") show(); else location.hash = "news";
   });
   let openId = null;
+  document.querySelectorAll('.tabs a[href="#news"], #allLink').forEach(l => l.addEventListener("click", () => {
+    selArea.value = ""; selCat.value = ""; fromMap = false; render();
+    if (location.hash === "#news") window.scrollTo(0,0);
+  }));
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-open]"); if (!a) return;
     openId = a.dataset.open; selArea.value = ""; selCat.value = ""; fromMap = false; render();
