@@ -197,13 +197,20 @@ function deviceId(){let d=load(K_DEV,null)||ckGet(K_DEV);
   if(!d){d="b"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
   if(!PREVIEW){store(K_DEV,d);ckSet(K_DEV,d)} return d}
 // 先走 test.spelloapp.com 的 /api 代理（国内也能连），不通再直连 Supabase。返回服务器的 JSON；失败时返回 undefined，不打扰用户
-function rpc(fn,args){ if(PREVIEW) return Promise.resolve();
+function rpc(fn,args,keep=true){ if(PREVIEW) return Promise.resolve();
   const body=JSON.stringify(args),h={"Content-Type":"application/json","apikey":SBKEY};
-  const send=url=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:true}).then(async r=>{clearTimeout(t);if(!r.ok)throw 0;const x=await r.text();return x?JSON.parse(x):null})};
+  const send=url=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:keep}).then(async r=>{clearTimeout(t);if(!r.ok)throw 0;const x=await r.text();return x?JSON.parse(x):null})};
   return send("/api/rpc/"+fn).catch(()=>send(SB+"/rest/v1/rpc/"+fn)).catch(()=>undefined);}
 // 上传成功才记下"这一版已同步"；没传上去的（比如当时没网），下次打开页面会补传
-function upload(r){ return rpc("banlv_save",{p_device:deviceId(),p_date:r.date,p_data:r}).then(x=>{ if(x!==undefined){const sy=load(K_SYNC,{});sy[r.date]=r.updated||0;store(K_SYNC,sy)} }); }
+// 上传都不阻塞页面：保存后立刻跳到日历，上传在后台进行。
+// 单条保存用 keepalive（用户马上关掉页面也能传完）；批量补传走下面的队列，一条一条、等页面空闲再传，
+// 不和页面加载抢网速（keepalive 请求同时在途总共只能 64KB，批量用它反而会失败）。
+function upload(r,keep=true){ return rpc("banlv_save",{p_device:deviceId(),p_date:r.date,p_data:r},keep).then(x=>{ if(x!==undefined){const sy=load(K_SYNC,{});sy[r.date]=r.updated||0;store(K_SYNC,sy)} }); }
 const unupload=k=>rpc("banlv_delete",{p_device:deviceId(),p_date:k}).then(()=>{const sy=load(K_SYNC,{});delete sy[k];store(K_SYNC,sy)});
+const QUEUE=[]; let qBusy=false;
+const idle=f=>("requestIdleCallback" in window)?requestIdleCallback(f,{timeout:3000}):setTimeout(f,800);
+function queueUpload(list){ for(const r of list) if(!QUEUE.some(x=>x.date===r.date)) QUEUE.push(r); if(!qBusy) idle(drain); }
+async function drain(){ qBusy=true; while(QUEUE.length){ const r=QUEUE.shift(); await upload(r,false); } qBusy=false; }
 // 从服务器取回某个恢复码的所有记录，合并进本机（同一天保留较新的）。返回取回的天数；连不上返回 null
 async function pullFrom(code){
   const rows=await rpc("banlv_load",{p_device:code}); if(!Array.isArray(rows)) return null;
@@ -221,7 +228,7 @@ async function syncOnOpen(){
   if(PREVIEW) return;
   const hadCode=load(K_DEV,null)||ckGet(K_DEV);
   if(hadCode&&!Object.keys(R()).length){const n=await pullFrom(deviceId()); if(n) {toast(`找回了 ${n} 天的记录`); if(document.querySelector(".home")) home();}}
-  const sy=load(K_SYNC,{}); for(const r of Object.values(R())) if(sy[r.date]!==(r.updated||0)) upload(r);
+  const sy=load(K_SYNC,{}); queueUpload(Object.values(R()).filter(r=>sy[r.date]!==(r.updated||0)));
 }
 
 /* ============ 选项 ============ */
@@ -552,7 +559,7 @@ function restore(){
   m.querySelector("#ok").onclick=async()=>{const raw=m.querySelector("textarea").value.trim(); if(!raw) return;
     // 兼容旧版：粘贴的是整段备份文字
     if(raw.startsWith("{")){try{const d=JSON.parse(raw);if(!d||typeof d.records!=="object")throw 0;
-      const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]={...r,date:k};upload(recs[k]);n++}}
+      const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]={...r,date:k};queueUpload([recs[k]]);n++}}
       store(K_REC,recs);
       const c=custom();for(const g of ["activity","exercise","food","meds"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
       m.remove();toast(`恢复了 ${n} 天`);TAB="cal";calendar();}catch(e){toast("这段文字不完整")} return;}
@@ -563,7 +570,7 @@ function restore(){
     if(n===null){toast("暂时连不上，稍后再试");return}
     if(!n&&!Object.keys(R()).length){toast("这个恢复码没有找到记录");return}
     // 以后的记录都记在这个恢复码下，本机原来的记录也一起传过去
-    store(K_DEV,code); ckSet(K_DEV,code); store(K_SYNC,{}); for(const r of Object.values(R())) upload(r);
+    store(K_DEV,code); ckSet(K_DEV,code); store(K_SYNC,{}); queueUpload(Object.values(R()));
     m.remove(); toast(`找回了 ${n} 天`); TAB="cal"; calendar();
   };
 }
@@ -608,7 +615,7 @@ function seedPreview(){
 
 if(PREVIEW) seedPreview();
 home();
-syncOnOpen();
+idle(syncOnOpen);
 </script>
 </body>
 </html>
