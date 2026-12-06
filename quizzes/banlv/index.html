@@ -3,43 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f2eb">
+<meta name="theme-color" content="#f7f0f5">
 <title>伴侣日记</title>
 <style>
   :root{
-    --paper:#f6f2eb; --sheet:#fffdf9; --ink:#3b3631; --soft:#8c847b; --faint:#bdb4a9; --hair:#ece5da;
-    --sage:#6f9a8a; --sage-d:#557d6f; --sage-l:#e8f0ec; --clay:#c98a68;
+    /* 主题色取自首页图：紫藤、粉牡丹、薰衣草色晚霞 */
+    --paper:#f7f0f5; --sheet:#fffbfd; --ink:#3d3340; --soft:#8e7f91; --faint:#c2b3c2; --hair:#efe2ec;
+    --sage:#9a72a3; --sage-d:#7d5987; --sage-l:#f3e7f3; --clay:#c97a86;
+    --chip:#f6edf4; --chip2:#faf3f8; --tab:#efe3ee;
+    --c-mind:#7a5aa8; --c-mood:#d4677a;
     --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
     --sans:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
-  body{background:radial-gradient(120% 60% at 50% -10%,#fbf3e6 0%,var(--paper) 60%) fixed}
+  body{background:radial-gradient(120% 60% at 50% -10%,#fbeef6 0%,var(--paper) 60%) fixed}
   button{font-family:inherit;color:inherit}
   .wrap{max-width:520px;margin:0 auto;padding:22px 20px 120px}
   .hidden{display:none!important}
 
   /* 首页 */
+  .hero{position:relative;margin:-22px -20px 0;height:min(64vh,560px);overflow:hidden}
+  .hero img{width:100%;height:100%;object-fit:cover;object-position:28% 50%;display:block}
+  .hero::after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(to bottom,rgba(247,240,245,0),var(--paper))}
+  @media(min-width:560px){.hero{margin:0;border-radius:0 0 32px 32px}}
+  .home-title{font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:8px;text-align:center;margin:-38px 0 30px;position:relative;z-index:1}
+  .home .primary{margin-top:0}
   .masthead{padding:28px 4px 6px}
   .masthead .wk{font-size:14px;letter-spacing:4px;color:var(--soft)}
   .masthead .day{font-family:var(--serif);font-size:44px;font-weight:600;letter-spacing:2px;margin:2px 0 0;line-height:1.2}
-  .week{display:flex;justify-content:space-between;margin:34px 0 8px;padding:18px 14px;background:var(--sheet);border-radius:22px;box-shadow:0 1px 0 var(--hair),0 10px 30px rgba(120,95,60,.05)}
+  .week{display:flex;justify-content:space-between;margin:34px 0 8px;padding:18px 14px;background:var(--sheet);border-radius:22px;box-shadow:0 1px 0 var(--hair),0 10px 30px rgba(120,70,110,.05)}
   .week button{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;padding:0;flex:1}
   .week i{width:28px;height:28px;border-radius:50%;background:#f0ebe3;display:block;transition:transform .15s}
   .week button:active i{transform:scale(.9)}
   .week span{font-size:12px;color:var(--faint)}
   .week .now span{color:var(--ink);font-weight:600}
   .week .now i{box-shadow:0 0 0 2px var(--sheet),0 0 0 3.5px var(--ink)}
-  .primary{display:block;width:100%;border:none;border-radius:999px;background:var(--sage);color:#fff;font-size:18px;font-weight:600;letter-spacing:2px;padding:16px;margin-top:22px;cursor:pointer;box-shadow:0 8px 20px rgba(85,125,111,.22)}
+  .primary{display:block;width:100%;border:none;border-radius:999px;background:var(--sage);color:#fff;font-size:18px;font-weight:600;letter-spacing:2px;padding:16px;margin-top:22px;cursor:pointer;box-shadow:0 8px 20px rgba(125,89,135,.25)}
   .primary:active{transform:translateY(1px);background:var(--sage-d)}
   .quiet{display:block;width:100%;border:none;background:none;color:var(--sage-d);font-size:16px;letter-spacing:2px;padding:14px;margin-top:4px;cursor:pointer}
-  .foot{margin-top:60px;text-align:center;font-size:12.5px;color:var(--faint)}
+  .foot{margin-top:40px;text-align:center;font-size:12.5px;color:var(--faint)}
   .foot button{border:none;background:none;color:var(--faint);font-size:12.5px;cursor:pointer;padding:4px 8px}
 
   /* 日记页 */
   .bar{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
   .back{border:none;background:none;font-size:15px;color:var(--soft);cursor:pointer;padding:8px 0;letter-spacing:1px}
-  .page{background:var(--sheet);border-radius:26px;padding:26px 22px 10px;box-shadow:0 1px 0 var(--hair),0 14px 40px rgba(120,95,60,.06)}
+  .page{background:var(--sheet);border-radius:26px;padding:26px 22px 10px;box-shadow:0 1px 0 var(--hair),0 14px 40px rgba(120,70,110,.06)}
   .page-date{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--hair)}
   .page-date b{font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:1px}
   .page-date label{position:relative;font-size:13px;color:var(--soft);letter-spacing:1px;cursor:pointer}
@@ -49,17 +58,17 @@
   .lab{display:flex;justify-content:space-between;align-items:center;font-size:13px;letter-spacing:4px;color:var(--soft);margin-bottom:12px}
   .lab button{border:none;background:none;font-size:13px;letter-spacing:1px;color:var(--sage-d);cursor:pointer;padding:0}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{position:relative;border:none;background:#f4efe8;border-radius:999px;padding:7px 15px;font-size:16px;cursor:pointer;transition:background .15s,color .15s}
+  .chip{position:relative;border:none;background:var(--chip);border-radius:999px;padding:7px 15px;font-size:16px;cursor:pointer;transition:background .15s,color .15s}
   .chip.sel{background:var(--sage);color:#fff}
   .chip.add{background:none;color:var(--faint);box-shadow:inset 0 0 0 1px var(--hair)}
   .chip .x{display:none;position:absolute;top:-7px;right:-5px;width:20px;height:20px;border-radius:50%;background:var(--clay);color:#fff;font-size:13px;line-height:20px;text-align:center}
   .editing .chip.custom .x{display:block}
   .gap{height:12px}
   .seg{display:flex;gap:6px;margin-top:12px}
-  .seg button{flex:1;border:none;background:#f4efe8;border-radius:14px;padding:8px 4px;font-size:14.5px;color:var(--soft);cursor:pointer}
+  .seg button{flex:1;border:none;background:var(--chip);border-radius:14px;padding:8px 4px;font-size:14.5px;color:var(--soft);cursor:pointer}
   .seg button.sel{background:var(--sage-l);color:var(--sage-d);font-weight:600}
   .addrow{display:flex;gap:8px;margin-top:10px}
-  .addrow input{flex:1;min-width:0;border:none;background:#f4efe8;border-radius:999px;padding:9px 16px;font-size:16px;font-family:inherit;color:var(--ink);outline:none}
+  .addrow input{flex:1;min-width:0;border:none;background:var(--chip);border-radius:999px;padding:9px 16px;font-size:16px;font-family:inherit;color:var(--ink);outline:none}
   .addrow button{border:none;background:var(--sage);color:#fff;border-radius:999px;padding:0 18px;font-size:15px;cursor:pointer}
   .wx{font-family:var(--serif);font-size:22px;margin:0 0 12px}
   .wx small{font-family:var(--sans);font-size:14px;color:var(--soft);margin-left:8px}
@@ -73,13 +82,13 @@
   .note{width:100%;border:none;outline:none;resize:none;font-family:var(--serif);font-size:18px;line-height:34px;color:var(--ink);min-height:136px;padding:0 2px;
         background:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,var(--hair) 33px,var(--hair) 34px);background-attachment:local}
   .note::placeholder{color:var(--faint)}
-  .savebar{position:fixed;left:0;right:0;bottom:0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--paper) 55%,rgba(246,242,235,0));z-index:5}
+  .savebar{position:fixed;left:0;right:0;bottom:0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--paper) 55%,rgba(247,240,245,0));z-index:5}
   .savebar .primary{max-width:480px;margin:0 auto}
   .shake{animation:shake .4s}
   @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
   /* 日历 / 规律 */
-  .tabs{display:flex;background:#ede7de;border-radius:999px;padding:4px;margin:0 auto 18px;max-width:240px}
+  .tabs{display:flex;background:var(--tab);border-radius:999px;padding:4px;margin:0 auto 18px;max-width:240px}
   .tabs button{flex:1;border:none;background:none;border-radius:999px;padding:8px;font-size:15px;letter-spacing:3px;color:var(--soft);cursor:pointer}
   .tabs button.on{background:var(--sheet);color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.06)}
   .mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
@@ -92,20 +101,30 @@
   .cal .d.has span{color:#fff;font-weight:600}
   .cal .d.today span{box-shadow:0 0 0 2px var(--sheet),0 0 0 3.5px var(--ink)}
   .cal .d.future{pointer-events:none}
-  .cal .d.future span{color:#ddd5ca}
+  .cal .d.future span{color:#e2d6e0}
   .legend{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--soft);margin:20px 0 12px}
   .legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
 
+  .ranges{display:flex;justify-content:center;gap:6px;margin:0 0 14px}
+  .ranges button{border:none;background:none;border-radius:999px;padding:5px 14px;font-size:14px;color:var(--soft);cursor:pointer}
+  .ranges button.on{background:var(--sage-l);color:var(--sage-d);font-weight:600}
+  .chart{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+  .chart svg{display:block;width:100%;overflow:visible}
+  .chart .ttl{font-size:12.5px;letter-spacing:3px;color:var(--soft);margin:2px 0 2px}
+  .chart .ttl b{display:inline-block;width:14px;height:2px;border-radius:1px;vertical-align:4px;margin-right:6px}
+  .readout{height:22px;text-align:center;font-size:13.5px;color:var(--soft);margin:-4px 0 6px}
+  .readout b{font-weight:600;color:var(--ink)}
+  .divider{height:1px;background:var(--hair);margin:22px 0 20px}
   .ai-wait{text-align:center;padding:30px 0 24px}
   .ai-wait .n{font-family:var(--serif);font-size:44px;font-weight:600}
   .ai-wait .n small{font-size:20px;color:var(--faint)}
   .pips{display:flex;justify-content:center;gap:8px;margin:16px 0 18px}
-  .pips i{width:10px;height:10px;border-radius:50%;background:#ebe4da}
+  .pips i{width:10px;height:10px;border-radius:50%;background:var(--hair)}
   .pips i.on{background:var(--sage)}
   .ai-sum{font-family:var(--serif);font-size:20px;line-height:1.75;margin:4px 0 18px}
-  .ai-card{background:#f8f4ee;border-radius:18px;padding:14px 16px;margin:10px 0}
+  .ai-card{background:var(--chip2);border-radius:18px;padding:14px 16px;margin:10px 0}
   .ai-card b{display:block;font-size:16px;margin-bottom:2px}
-  .ai-card p{margin:0;font-size:15px;color:#5f5851}
+  .ai-card p{margin:0;font-size:15px;color:#665a68}
   .ai-sug{margin:18px 0 0;padding:0;list-style:none}
   .ai-sug li{position:relative;padding:0 0 10px 18px;font-size:15.5px}
   .ai-sug li::before{content:"";position:absolute;left:2px;top:10px;width:6px;height:6px;border-radius:50%;background:var(--sage)}
@@ -116,7 +135,7 @@
   @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
 
   /* 底部弹出 */
-  .modal{position:fixed;inset:0;background:rgba(50,40,30,.28);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .2s}
+  .modal{position:fixed;inset:0;background:rgba(60,40,60,.28);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .2s}
   .modal .sheet{background:var(--sheet);width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:28px 28px 0 0;padding:12px 22px calc(26px + env(safe-area-inset-bottom));animation:up .25s ease-out}
   .modal .grab{width:40px;height:4px;border-radius:2px;background:var(--hair);margin:0 auto 18px}
   @media(min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:28px}}
@@ -124,15 +143,15 @@
   .dl{display:grid;grid-template-columns:52px 1fr;gap:12px 10px;margin:18px 0 6px;font-size:16px}
   .dl dt{font-size:12.5px;letter-spacing:3px;color:var(--faint);padding-top:3px}
   .dl dd{margin:0}
-  .t{display:inline-block;background:#f4efe8;border-radius:999px;padding:1px 11px;margin:0 5px 5px 0;font-size:15px}
+  .t{display:inline-block;background:var(--chip);border-radius:999px;padding:1px 11px;margin:0 5px 5px 0;font-size:15px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
   .sheet .note-view{font-family:var(--serif);font-size:17px;line-height:1.8}
-  .sheet textarea.box{width:100%;border:none;background:#f4efe8;border-radius:16px;padding:12px;font-size:13px;font-family:ui-monospace,Menlo,monospace;min-height:130px;outline:none;color:var(--ink)}
+  .sheet textarea.box{width:100%;border:none;background:var(--chip);border-radius:16px;padding:12px;font-size:13px;font-family:ui-monospace,Menlo,monospace;min-height:130px;outline:none;color:var(--ink)}
   .sheet h3{font-family:var(--serif);font-size:24px;font-weight:600;margin:0 0 6px}
   .danger{border:none;background:none;color:var(--clay);font-size:14px;cursor:pointer;padding:10px;display:block;margin:4px auto 0}
-  .toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-10px);background:rgba(59,54,49,.92);color:#fff;border-radius:999px;padding:8px 20px;font-size:14.5px;z-index:30;opacity:0;transition:all .25s;pointer-events:none}
+  .toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-10px);background:rgba(61,51,64,.92);color:#fff;border-radius:999px;padding:8px 20px;font-size:14.5px;z-index:30;opacity:0;transition:all .25s;pointer-events:none}
   .toast.on{opacity:1;transform:translate(-50%,0)}
-  .pv{position:fixed;top:10px;right:12px;font-size:11px;letter-spacing:2px;color:var(--soft);background:#ede7de;border-radius:999px;padding:3px 10px;z-index:4}
+  .pv{position:fixed;top:10px;right:12px;font-size:11px;letter-spacing:2px;color:var(--soft);background:var(--tab);border-radius:999px;padding:3px 10px;z-index:4}
 </style>
 </head>
 <body>
@@ -184,10 +203,10 @@ const PRESET={
 const MOOD=[{k:"happy",t:"开心",c:"#7fae8f"},{k:"calm",t:"平静",c:"#a7c7b8"},{k:"so",t:"一般",c:"#e2c785"},
   {k:"low",t:"低落",c:"#9eabcb"},{k:"irritable",t:"烦躁",c:"#e0a07a"},{k:"anxious",t:"焦虑",c:"#c98068"}];
 const MIND=[ // 日历按思维状态着色
-  {k:"sharp",t:"很清楚",c:"#6f9a8a"},{k:"normal",t:"正常",c:"#a3c3b4"},{k:"bitslow",t:"有点慢",c:"#e0c27c"},
-  {k:"slow",t:"很慢",c:"#e09a72"},{k:"confused",t:"糊涂",c:"#c47a62"}];
+  {k:"sharp",t:"很清楚",c:"#6f9a8a"},{k:"normal",t:"正常",c:"#a8c6b9"},{k:"bitslow",t:"有点慢",c:"#e5c482"},
+  {k:"slow",t:"很慢",c:"#e39a82"},{k:"confused",t:"糊涂",c:"#c56f7c"}];
 const SLEEP=[{k:"good",t:"好"},{k:"so",t:"一般"},{k:"bad",t:"不好"}];
-const EXMIN=[{k:"lt30",t:"半小时内"},{k:"30-60",t:"半小时到一小时"},{k:"gt60",t:"一小时以上"}];
+const EXMIN=[{k:"lt30",t:"半小时内"},{k:"30-60",t:"30-60 分钟"},{k:"gt60",t:"一小时以上"}];
 const WX=["晴","多云","阴","雾","小雨","大雨","雷雨","雪"];
 function wmo(c){ if(c<=1)return"晴"; if(c<=2)return"多云"; if(c===3)return"阴"; if(c<=48)return"雾";
   if(c>=95)return"雷雨"; if((c>=71&&c<=77)||c===85||c===86)return"雪"; if(c===65||c===82||c===67)return"大雨"; return"小雨"; }
@@ -198,21 +217,13 @@ const mindOf=r=>r&&MIND.find(x=>x.k===r.mind);
 /* ============ 首页 ============ */
 function home(){
   $app.onclick=null;
-  const recs=R(), now=new Date(), today=TODAY();
-  let week="";
-  for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);const k=dkey(d),m=mindOf(recs[k]);
-    week+=`<button data-day="${k}" class="${i===0?"now":""}"><i style="${m?`background:${m.c}`:""}"></i><span>${i===0?"今":WS[d.getDay()]}</span></button>`}
-  $app.innerHTML=`${PREVIEW?`<span class="pv">预览</span>`:""}
-    <div class="masthead"><div class="wk">${WEEK[now.getDay()]}</div><div class="day">${md(today)}</div></div>
-    <div class="week">${week}</div>
-    <button class="primary" id="go">${recs[today]?"翻开今天":"写今天"}</button>
-    <button class="quiet" id="cal">日历</button>
-    <div class="foot"><button id="exp">备份</button>·<button id="imp">恢复</button></div>`;
-  $app.querySelector("#go").onclick=()=>form(today);
-  $app.querySelector("#cal").onclick=()=>calendar();
-  $app.querySelector("#exp").onclick=backup;
-  $app.querySelector("#imp").onclick=restore;
-  $app.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>recs[b.dataset.day]?detail(b.dataset.day):form(b.dataset.day));
+  $app.innerHTML=`${PREVIEW?`<span class="pv">预览</span>`:""}<div class="home">
+    <div class="hero"><img src="img/hero.webp" alt=""></div>
+    <div class="home-title">伴侣日记</div>
+    <button class="primary" id="go">开始记录</button>
+    <button class="quiet" id="cal">去日历</button></div>`;
+  $app.querySelector("#go").onclick=()=>form(TODAY());
+  $app.querySelector("#cal").onclick=()=>{TAB="cal";calendar()};
 }
 
 /* ============ 写一页 ============ */
@@ -347,10 +358,13 @@ function drawMonth(){
   const first=m.getDay(), days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
   let cells=[...WS].map(w=>`<div class="wd">${w}</div>`).join("")+"<div></div>".repeat(first);
   for(let i=1;i<=days;i++){const k=dkey(new Date(m.getFullYear(),m.getMonth(),i)),r=recs[k],s=mindOf(r);
-    cells+=`<button class="d${r?" has":""}${k===today?" today":""}${k>today?" future":""}" data-k="${k}"><span style="${r?`background:${s?s.c:"#cfc6ba"}`:""}">${i}</span></button>`}
+    cells+=`<button class="d${r?" has":""}${k===today?" today":""}${k>today?" future":""}" data-k="${k}"><span style="${r?`background:${s?s.c:"#d4c5d2"}`:""}">${i}</span></button>`}
   pane.innerHTML=`<div class="mhead"><button id="pm">‹</button><b>${m.getFullYear()}年${m.getMonth()+1}月</b><button id="nm">›</button></div>
     <div class="cal">${cells}</div>
     <div class="legend">${MIND.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}</div>`;
+  const ft=document.createElement("div");ft.className="foot";ft.innerHTML=`<button id="exp">备份</button>·<button id="imp">恢复</button>`;
+  const old=document.querySelector(".wrap > .foot"); if(old) old.remove(); $app.appendChild(ft);
+  ft.querySelector("#exp").onclick=backup; ft.querySelector("#imp").onclick=restore;
   pane.querySelector("#pm").onclick=()=>{MONTH=new Date(m.getFullYear(),m.getMonth()-1,1);drawMonth()};
   pane.querySelector("#nm").onclick=()=>{MONTH=new Date(m.getFullYear(),m.getMonth()+1,1);drawMonth()};
   pane.querySelectorAll(".cal .d").forEach(b=>b.onclick=()=>{const k=b.dataset.k;recs[k]?detail(k):form(k)});
@@ -358,8 +372,14 @@ function drawMonth(){
 
 /* ============ 规律（AI） ============ */
 const NEED=7;
+let RANGE=7;
 function drawAI(){
   const pane=document.getElementById("pane"), n=Object.values(R()).filter(r=>r.mind).length, last=load(K_AI,null);
+  pane.innerHTML=`<div id="trend"></div><div class="divider"></div><div id="ai"></div>`;
+  drawTrend(document.getElementById("trend"));
+  drawAIText(document.getElementById("ai"),n,last);
+}
+function drawAIText(pane,n,last){
   if(n<NEED&&!last){
     pane.innerHTML=`<div class="ai-wait"><div class="n">${n}<small> / ${NEED}</small></div>
       <div class="pips">${Array.from({length:NEED},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div>
@@ -373,6 +393,58 @@ function drawAI(){
     const b=document.createElement("button");b.className=ranToday?"quiet":"primary";b.textContent=last?"再看一次":"看看规律";
     b.onclick=runAI; pane.appendChild(b)}
 }
+/* ============ 趋势图：思维、心情各一条，共用日期轴 ============ */
+// 两个指标意义不同，不叠在一张双轴图里，而是上下两条小图、同一条时间轴；
+// 一年的范围按周取平均，否则 365 个点太密看不出起伏。
+const MIND_V={sharp:5,normal:4,bitslow:3,slow:2,confused:1}, MOOD_V={happy:5,calm:4,so:3,low:2,irritable:2,anxious:1};
+const MIND_Y=["糊涂","很慢","有点慢","正常","很清楚"], MOOD_Y=["焦虑","低落","一般","平静","开心"];
+function trendData(range){
+  const recs=R(), end=new Date(), pts=[];
+  if(range<=31){
+    for(let i=range-1;i>=0;i--){const d=new Date(end);d.setDate(d.getDate()-i);const k=dkey(d),r=recs[k];
+      pts.push({k,label:`${d.getMonth()+1}/${d.getDate()}`,mind:r&&MIND_V[r.mind]||null,mood:r&&MOOD_V[r.mood]||null,n:r?1:0})}
+  }else{
+    for(let w=51;w>=0;w--){let a=[],b=[];const e=new Date(end);e.setDate(e.getDate()-w*7);const st=new Date(e);st.setDate(st.getDate()-6);
+      for(let j=0;j<7;j++){const d=new Date(st);d.setDate(d.getDate()+j);const r=recs[dkey(d)];if(r){if(MIND_V[r.mind])a.push(MIND_V[r.mind]);if(MOOD_V[r.mood])b.push(MOOD_V[r.mood])}}
+      const av=x=>x.length?x.reduce((p,c)=>p+c,0)/x.length:null;
+      pts.push({k:dkey(st),label:`${st.getMonth()+1}/${st.getDate()}–${e.getMonth()+1}/${e.getDate()}`,mind:av(a),mood:av(b),n:a.length})}
+  }
+  return pts;
+}
+function drawTrend(box){
+  const pts=trendData(RANGE), W=Math.max(280,box.clientWidth||320), H=96, PL=46, PR=8, n=pts.length;
+  const x=i=>PL+(n===1?0.5:i/(n-1))*(W-PL-PR), y=v=>8+(5-v)/4*(H-16);
+  const strip=(key,col,labels,title)=>{
+    let path="",pen=false,dots="";
+    pts.forEach((p,i)=>{const v=p[key]; if(v==null){pen=false;return}
+      path+=(pen?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1); pen=true;
+      // 孤立的点（前后都空）也要看得见；一年视图点太多，只画线
+      if(n<=31) dots+=`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${col}" stroke="var(--sheet)" stroke-width="2"/>`;
+      else if(!(pts[i-1]&&pts[i-1][key]!=null)&&!(pts[i+1]&&pts[i+1][key]!=null)) dots+=`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${col}"/>`;});
+    const grid=[1,3,5].map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--hair)" stroke-width="1"/><text x="${PL-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--faint)">${labels[v-1]}</text>`).join("");
+    return `<div class="ttl"><b style="background:${col}"></b>${title}</div><svg viewBox="0 0 ${W} ${H}" height="${H}">${grid}<path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}<line class="xh" x1="0" x2="0" y1="4" y2="${H-4}" stroke="var(--soft)" stroke-width="1" opacity="0"/></svg>`;
+  };
+  // 日期刻度：首、中、尾
+  const ticks=[0,Math.floor((n-1)/2),n-1].filter((v,i,a)=>a.indexOf(v)===i).map(i=>`<text x="${x(i)}" y="12" text-anchor="${i===0?"start":i===n-1?"end":"middle"}" font-size="11" fill="var(--faint)">${pts[i].label.split("–")[0]}</text>`).join("");
+  const has=pts.some(p=>p.mind!=null||p.mood!=null);
+  box.innerHTML=`<div class="ranges">${[[7,"7 天"],[30,"1 个月"],[365,"1 年"]].map(([v,t])=>`<button data-r="${v}" class="${RANGE===v?"on":""}">${t}</button>`).join("")}</div>
+    <div class="readout" id="tip"></div>
+    <div class="chart" id="ch">${strip("mind","var(--c-mind)",MIND_Y,"思维")}<div style="height:10px"></div>${strip("mood","var(--c-mood)",MOOD_Y,"心情")}
+    <svg viewBox="0 0 ${W} 16" height="16">${ticks}</svg></div>
+    ${has?"":`<div style="text-align:center;color:var(--faint);font-size:14px;margin-top:6px">这段时间还没有记录</div>`}`;
+  box.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{RANGE=+b.dataset.r;drawTrend(box)});
+  // 悬停 / 手指滑过：竖线 + 当天的值
+  const ch=box.querySelector("#ch"), tip=box.querySelector("#tip");
+  const nm=(v,arr)=>v==null?"—":arr[Math.round(v)-1];
+  const move=e=>{const r=ch.getBoundingClientRect(), px=(e.touches?e.touches[0].clientX:e.clientX)-r.left, sx=px*W/r.width;
+    const i=Math.max(0,Math.min(n-1,Math.round((sx-PL)/((W-PL-PR)/Math.max(1,n-1)))));const p=pts[i];
+    ch.querySelectorAll(".xh").forEach(l=>{l.setAttribute("x1",x(i));l.setAttribute("x2",x(i));l.setAttribute("opacity",".5")});
+    tip.innerHTML=`${p.label}　思维 <b>${nm(p.mind,MIND_Y)}</b>　心情 <b>${nm(p.mood,MOOD_Y)}</b>`};
+  const leave=()=>{tip.innerHTML="";ch.querySelectorAll(".xh").forEach(l=>l.setAttribute("opacity","0"))};
+  ch.addEventListener("pointermove",move); ch.addEventListener("pointerdown",move); ch.addEventListener("pointerleave",leave);
+  ch.addEventListener("touchmove",move,{passive:true}); ch.addEventListener("touchend",()=>setTimeout(leave,1200));
+}
+
 function aiView(a){
   const r=a.result||{}, d=new Date(a.created_at);
   return `<div class="ai-sum">${esc(r.summary||"")}</div>
@@ -381,7 +453,7 @@ function aiView(a){
     <div class="ai-time">${d.getMonth()+1}月${d.getDate()}日 · ${a.days} 天的记录</div>`;
 }
 async function runAI(){
-  const pane=document.getElementById("pane");
+  const pane=document.getElementById("ai")||document.getElementById("pane");
   pane.innerHTML=`<div class="loading"><i></i><i></i><i></i></div>`;
   if(PREVIEW){ await new Promise(r=>setTimeout(r,1200)); store(K_AI,{...SAMPLE_AI,created_at:new Date().toISOString()}); return drawAI(); }
   const records=Object.values(R()).sort((a,b)=>a.date<b.date?-1:1).slice(-120);
@@ -453,10 +525,13 @@ const SAMPLE_AI={days:18,result:{
   suggestions:["可以试着隔一天约一次牌局或别的动脑活动。","晚上早一点休息，第二天再记一下状态，看看是否一样。"],noClearPattern:false}};
 function seedPreview(){
   const recs={}, n=new Date(), ex=["散步","太极拳","八段锦"], foods=[["三文鱼","青菜","米饭"],["鸡蛋","粥","水果"],["猪肉","面条"],["豆腐","绿叶菜","米饭"]];
-  for(let i=18;i>=1;i--){const d=new Date(n);d.setDate(d.getDate()-i);const k=dkey(d),card=i%2===0,good=i%3!==0;
+  for(let i=300;i>=1;i--){ if(i>18&&i%3!==0) continue;const d=new Date(n);d.setDate(d.getDate()-i);const k=dkey(d),card=i%2===0,good=i%3!==0;
     recs[k]={date:k,weather:["晴","多云","阴","小雨"][i%4],temp:`${2+i%5}~${9+i%4}°C`,activity:card?["打牌"]:i%5===0?["背诗"]:[],exercise:i%3?[ex[i%3]]:[],exMin:i%3?"30-60":null,
       food:foods[i%4],meds:["银杏叶"].concat(i%2?["姜黄素"]:[]),sleep:good?"good":i%2?"so":"bad",mood:good?(card?"happy":"calm"):"so",
       mind:(i%2===1&&good)?"sharp":good?"normal":i%4===0?"slow":"bitslow",note:i===3?"下午找眼镜找了很久，后来在冰箱上面。晚饭后一起散步，心情不错。":"",updated:d.getTime()}}
+  // 早一些的日子加一点起伏（冬天偏慢），让"1 年"视图看得出周期
+  for(const [k,r] of Object.entries(recs)){const dd=(Date.now()-parseKey(k))/864e5; if(dd>18){const w=Math.sin(dd/365*2*Math.PI*2);
+    r.mind=w>0.5?"bitslow":w>0?"normal":"sharp"; r.mood=w>0.5?"so":"calm";}}
   store(K_REC,recs); store(K_OPT,{activity:[],exercise:["门球"],food:[],meds:[]}); store(K_AI,{...SAMPLE_AI,created_at:new Date(Date.now()-864e5).toISOString()});
 }
 
