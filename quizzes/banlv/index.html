@@ -85,7 +85,7 @@
 
 <script>
 /* ================================================================
-   伴侣日记：照顾者每天记一次 TA 的运动、饮食、用药、天气、心情和思维状态。
+   伴侣日记：照顾者每天记一次 TA 的活动、运动、饮食、用药、天气、心情和思维状态。
    数据只存在这台手机的浏览器里（localStorage）。
    每条记录的结构是固定的，以后做"前一天做了什么 → 第二天状态"的规律分析时，
    直接把 RECORDS 按日期排好发给分析接口即可（见文件末尾 exportForAnalysis）。
@@ -105,13 +105,13 @@ function toast(t){const e=document.getElementById("toast");e.textContent=t;e.cla
 /* ============ 选项 ============ */
 // 预设选项不能删；用户自己加的存在 K_OPT 里，下次还在
 const PRESET={
+  activity:["打牌","背诗","做题","背单词","旅游","开车","做饭"],
   exercise:["散步","跑步","太极拳","八段锦","游泳","乒乓球","羽毛球","广场舞","骑车","爬山","做操","瑜伽"],
   // 饮食分两组：前一组是常说的"护脑"食物（地中海 / MIND 饮食里常见的），后一组是日常饭菜
   foodGood:["三文鱼","深海鱼","沙拉","绿叶菜","西兰花","蓝莓","坚果","核桃","橄榄油","牛油果","全麦 / 粗粮","豆类","豆腐","鸡蛋","绿茶"],
   foodDaily:["米饭","面条","馒头 / 包子","饺子","粥","鸡肉","猪肉","牛肉","羊肉","鱼虾","青菜","水果","牛奶 / 酸奶","甜点","油炸食品","咸菜 / 腌制品","喝酒"],
   meds:["银杏叶","姜黄素","鱼油","维生素 B","维生素 D","维生素 E","卵磷脂","辅酶 Q10","益生菌","降压药","降糖药","安眠药"]
 };
-const CUSTOM_GROUP={exercise:"exercise",food:"foodDaily",meds:"meds"}; // 自定义食物统一放在日常组后面
 const MOOD=[
   {k:"happy",t:"开心",c:"#4f8f7c"},{k:"calm",t:"平静",c:"#8db7a6"},{k:"so",t:"一般",c:"#d9b866"},
   {k:"low",t:"低落",c:"#8c9cc0"},{k:"irritable",t:"烦躁",c:"#d98b5f"},{k:"anxious",t:"焦虑",c:"#b5683d"}];
@@ -124,7 +124,7 @@ const EXMIN=[{k:"lt30",t:"半小时内"},{k:"30-60",t:"半小时到1小时"},{k:
 const WX=["晴","多云","阴","雾","小雨","大雨","雷雨","雪"];
 function wmo(c){ if(c<=1)return"晴"; if(c<=2)return"多云"; if(c===3)return"阴"; if(c<=48)return"雾";
   if(c>=95)return"雷雨"; if((c>=71&&c<=77)||c===85||c===86)return"雪"; if(c===65||c===82||c===67)return"大雨"; return"小雨"; }
-const custom=()=>load(K_OPT,{exercise:[],food:[],meds:[]});
+const custom=()=>({activity:[],exercise:[],food:[],meds:[],...load(K_OPT,{})}); // 补齐后来新加的分组（比如 activity）
 const R=()=>load(K_REC,{});
 
 /* ============ 首页 ============ */
@@ -153,7 +153,7 @@ function recentCard(recs){
 /* ============ 记录表单 ============ */
 function form(day){
   const old=R()[day];
-  const F=old?JSON.parse(JSON.stringify(old)):{date:day,exercise:[],exMin:null,food:[],meds:[],weather:null,temp:null,sleep:null,mood:null,mind:null,note:""};
+  const F=old?{activity:[],...JSON.parse(JSON.stringify(old))}:{date:day,activity:[],exercise:[],exMin:null,food:[],meds:[],weather:null,temp:null,sleep:null,mood:null,mind:null,note:""};
   const C=custom();
   const chipList=(name,list,sel,isCustom)=>list.map(x=>`<button class="chip${sel.includes(x)?" sel":""}${isCustom?" custom":""}" data-g="${name}" data-v="${esc(x)}">${esc(x)}${isCustom?`<span class="x" data-del="${name}">×</span>`:""}</button>`).join("");
   const group=(name,title,hint,body)=>`<div class="card" id="g-${name}"><div class="sec-h"><h3>${title}</h3><span class="hint">${hint}</span></div>${body}
@@ -168,6 +168,8 @@ function form(day){
   <div class="card"><div class="sec-h"><h3>天气</h3><button class="linkbtn" id="wxAuto">自动获取</button></div>
     <div id="wxBox"></div>
     <div class="chips" id="wxChips">${WX.map(w=>`<button class="chip${F.weather===w?" sel":""}" data-wx="${w}">${w}</button>`).join("")}</div></div>
+
+  ${group("activity","活动","动脑、出门做的事，可多选",`<div class="chips">${chipList("activity",PRESET.activity,F.activity)}${chipList("activity",C.activity,F.activity,1)}<button class="chip add" data-add="activity">+ 添加</button></div>`)}
 
   ${group("exercise","运动","可多选",`<div class="chips">${chipList("exercise",PRESET.exercise,F.exercise)}${chipList("exercise",C.exercise,F.exercise,1)}<button class="chip add" data-add="exercise">+ 添加</button></div>
     <p class="sub">一共运动了多久？</p>${single("exMin",EXMIN,F.exMin)}`)}
@@ -209,7 +211,7 @@ function form(day){
     const ed=e.target.closest("[data-edit]");
     if(ed){const card=q("#g-"+ed.dataset.edit);const on=card.classList.toggle("editing");ed.textContent=on?"完成":"管理自己加的选项";return}
   };
-  ["exercise","food","meds"].forEach(g=>{const row=q("#add-"+g),inp=row.querySelector("input");
+  ["activity","exercise","food","meds"].forEach(g=>{const row=q("#add-"+g),inp=row.querySelector("input");
     const doAdd=()=>{const v=inp.value.trim().replace(/\s+/g," ");if(!v)return;const c=custom();
       const all=g==="food"?PRESET.foodGood.concat(PRESET.foodDaily,c.food):PRESET[g].concat(c[g]);
       if(!all.includes(v)){c[g].push(v);store(K_OPT,c)}
@@ -300,6 +302,7 @@ function detail(k){
     ${row("思维",i?`<span class="pill" style="background:${i.c}">${i.t}</span>`:"—")}
     ${row("睡眠",sl?sl.t:`<span class="muted">没有记录</span>`)}
     ${row("天气",r.weather?esc(r.weather)+(r.temp?`　<span class="muted">${esc(r.temp)}</span>`:""):`<span class="muted">没有记录</span>`)}
+    ${row("活动",tags(r.activity))}
     ${row("运动",tags(r.exercise)+(ex?`<div class="small muted">${ex.t}</div>`:""))}
     ${row("饮食",tags(r.food))}
     ${row("药",tags(r.meds))}
@@ -337,19 +340,19 @@ function restore(){
   m.querySelector("#ok").onclick=()=>{try{const d=JSON.parse(m.querySelector("#rs").value.trim());if(!d||typeof d.records!=="object")throw 0;
       const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]=r;n++}}
       store(K_REC,recs);
-      const c=custom();for(const g of ["exercise","food","meds"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
+      const c=custom();for(const g of ["activity","exercise","food","meds"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
       m.remove();toast(`已恢复 ${n} 天`);home();
     }catch(e){m.querySelector("#rm").textContent="这段文字不对，请确认是完整的备份"}};
 }
 
 /* ============ 给以后的规律分析用 ============ */
-// 按日期排好的记录，每一条带上"前一天"的运动 / 饮食 / 用药 / 睡眠，
+// 按日期排好的记录，每一条带上"前一天"的活动、运动 / 饮食 / 用药 / 睡眠，
 // 方便直接发给分析接口（比如 OpenAI）看：前一天做了什么 → 当天心情和思维有没有变化。
 function exportForAnalysis(){
   const recs=R(), ks=Object.keys(recs).sort();
   return ks.map(k=>{const r=recs[k], pd=new Date(parseKey(k));pd.setDate(pd.getDate()-1);const p=recs[dkey(pd)]||null;
-    return {date:k,weather:r.weather,temp:r.temp,mood:r.mood,mind:r.mind,sleep:r.sleep,exercise:r.exercise,exMin:r.exMin,food:r.food,meds:r.meds,note:r.note,
-      prevDay:p&&{exercise:p.exercise,exMin:p.exMin,food:p.food,meds:p.meds,sleep:p.sleep,mood:p.mood,mind:p.mind}}});
+    return {date:k,weather:r.weather,temp:r.temp,mood:r.mood,mind:r.mind,sleep:r.sleep,activity:r.activity||[],exercise:r.exercise,exMin:r.exMin,food:r.food,meds:r.meds,note:r.note,
+      prevDay:p&&{activity:p.activity||[],exercise:p.exercise,exMin:p.exMin,food:p.food,meds:p.meds,sleep:p.sleep,mood:p.mood,mind:p.mind}}});
 }
 window.exportForAnalysis=exportForAnalysis;
 
