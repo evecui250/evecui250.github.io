@@ -49,10 +49,10 @@
   .bar{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
   .back{border:none;background:none;font-size:15px;color:var(--soft);cursor:pointer;padding:8px 0;letter-spacing:1px}
   .page{background:var(--sheet);border-radius:26px;padding:26px 22px 10px;box-shadow:0 1px 0 var(--hair),0 14px 40px rgba(120,70,110,.06)}
-  .page-date{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--hair)}
+  .page-date{position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--hair);cursor:pointer}
+  .page-date input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:none;padding:0;margin:0;font-size:16px}
+  .page-date span{font-size:13px;color:var(--soft);letter-spacing:1px}
   .page-date b{font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:1px}
-  .page-date label{position:relative;font-size:13px;color:var(--soft);letter-spacing:1px;cursor:pointer}
-  .page-date input{position:absolute;inset:0;opacity:0;cursor:pointer}
   .sec{padding:20px 0 18px;border-bottom:1px solid var(--hair)}
   .sec:last-of-type{border-bottom:none}
   .lab{display:flex;justify-content:space-between;align-items:center;font-size:13px;letter-spacing:4px;color:var(--soft);margin-bottom:12px}
@@ -70,8 +70,10 @@
   .addrow{display:flex;gap:8px;margin-top:10px}
   .addrow input{flex:1;min-width:0;border:none;background:var(--chip);border-radius:999px;padding:9px 16px;font-size:16px;font-family:inherit;color:var(--ink);outline:none}
   .addrow button{border:none;background:var(--sage);color:#fff;border-radius:999px;padding:0 18px;font-size:15px;cursor:pointer}
-  .wx{font-family:var(--serif);font-size:22px;margin:0 0 12px}
-  .wx small{font-family:var(--sans);font-size:14px;color:var(--soft);margin-left:8px}
+  .temp{display:inline-flex;align-items:center;gap:4px;margin-top:12px;background:var(--chip);border-radius:999px;padding:0 14px 0 4px}
+  .temp input{width:96px;border:none;background:none;outline:none;font-family:inherit;font-size:16px;color:var(--ink);padding:7px 10px}
+  .temp input::placeholder{color:var(--faint)}
+  .temp span{font-size:15px;color:var(--soft)}
   /* 心情 / 思维：一排色点 */
   .dots{display:flex;justify-content:space-between;gap:4px}
   .dots button{border:none;background:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;padding:2px 0;font-size:13.5px;color:var(--soft)}
@@ -244,11 +246,11 @@ function form(day){
   $app.innerHTML=`${PREVIEW?`<span class="pv">预览</span>`:""}
   <div class="bar"><button class="back" id="back">‹ 返回</button></div>
   <div class="page">
-    <div class="page-date"><b>${md(day)}</b><label>${WEEK[d.getDay()]} ›<input type="date" id="day" value="${day}" max="${TODAY()}"></label></div>
+    <label class="page-date"><b>${md(day)}</b><span>${WEEK[d.getDay()]} ⌄</span><input type="date" id="day" value="${day}" max="${TODAY()}" aria-label="换一天"></label>
 
     <div class="sec"><div class="lab">天气<button id="wxAuto">自动</button></div>
-      <div class="wx hidden" id="wxNow"></div>
-      <div class="chips">${WX.map(w=>`<button class="chip${F.weather===w?" sel":""}" data-wx="${w}">${w}</button>`).join("")}</div></div>
+      <div class="chips">${WX.map(w=>`<button class="chip${F.weather===w?" sel":""}" data-wx="${w}">${w}</button>`).join("")}</div>
+      <label class="temp"><input id="temp" placeholder="温度" maxlength="12" autocomplete="off"><span>°C</span></label></div>
 
     <div class="sec" id="g-activity"><div class="lab">活动${manage("activity")}</div>
       <div class="chips">${chips("activity",PRESET.activity)}${chips("activity",C.activity,1)}${addBtn("activity")}</div>${addRow("activity")}</div>
@@ -272,11 +274,13 @@ function form(day){
   <div class="savebar"><button class="primary" id="save">收好这一页</button></div>`;
 
   q("#back").onclick=home;
-  q("#day").onchange=e=>{const v=e.target.value;if(v&&v<=TODAY())form(v)};
-  const drawWx=()=>{const n=q("#wxNow");n.classList.toggle("hidden",!F.weather);n.innerHTML=F.weather?`${esc(F.weather)}${F.temp?`<small>${esc(F.temp)}</small>`:""}`:"";
+  q("#day").onchange=e=>{const v=e.target.value;if(v&&v<=TODAY()&&v!==day){F.note=q("#note").value;form(v)}};
+  q("#day").onclick=e=>{try{e.target.showPicker()}catch(_){}};
+  const drawWx=()=>{q("#temp").value=(F.temp||"").replace(/\s*°C$/,"");
     $app.querySelectorAll("[data-wx]").forEach(b=>b.classList.toggle("sel",b.dataset.wx===F.weather))};
+  q("#temp").oninput=e=>{const v=e.target.value.trim().replace(/[～〜至到]/g,"~").replace(/\s+/g,"");F.temp=v?v+"°C":null};
   drawWx();
-  $app.querySelectorAll("[data-wx]").forEach(b=>b.onclick=()=>{F.weather=F.weather===b.dataset.wx?null:b.dataset.wx;F.temp=null;drawWx()});
+  $app.querySelectorAll("[data-wx]").forEach(b=>b.onclick=()=>{F.weather=F.weather===b.dataset.wx?null:b.dataset.wx;drawWx()});
   q("#wxAuto").onclick=()=>autoWeather(day,(w,t)=>{F.weather=w;F.temp=t;drawWx()});
   if(!old&&!F.weather&&load(K_LOC,null)) autoWeather(day,(w,t)=>{if(!F.weather){F.weather=w;F.temp=t;drawWx()}},true);
 
