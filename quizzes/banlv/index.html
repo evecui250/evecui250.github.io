@@ -3,80 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f2eb">
 <title>伴侣日记</title>
-<meta name="description" content="每天记下 TA 做了什么、吃了什么、状态怎么样。">
 <style>
-  :root{--bg:#faf6f0;--card:#fff;--ink:#3a332d;--muted:#968b80;--line:#efe7dc;--accent:#4f8f7c;--accent-dark:#3b7262;--accent-soft:#e6f2ed;--warn:#c4704a;--warn-soft:#fbeee6}
+  :root{
+    --paper:#f6f2eb; --sheet:#fffdf9; --ink:#3b3631; --soft:#8c847b; --faint:#bdb4a9; --hair:#ece5da;
+    --sage:#6f9a8a; --sage-d:#557d6f; --sage-l:#e8f0ec; --clay:#c98a68;
+    --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
+    --sans:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:19px;line-height:1.6}
-  .wrap{max-width:560px;margin:0 auto;padding:18px 18px 60px}
-  h1{font-size:30px;margin:6px 0 4px;letter-spacing:1px}
-  h2{font-size:23px;margin:4px 0 12px}
-  h3{font-size:19px;margin:0 0 4px}
-  p{margin:0 0 10px}
-  .muted{color:var(--muted)} .small{font-size:15px}
-  .card{background:var(--card);border-radius:24px;padding:18px 20px;margin:14px 0;box-shadow:0 4px 20px rgba(90,70,40,.06)}
-  .hero{background:linear-gradient(160deg,#fff7e8 0%,#eef6f1 100%);border-radius:28px;padding:24px 22px 20px;margin:4px 0 14px}
-  .hero .date{color:var(--muted);font-size:16px}
-  .btn{display:block;width:100%;border:none;border-radius:999px;background:var(--accent);color:#fff;font-size:21px;font-weight:600;padding:16px;margin-top:14px;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 var(--accent-dark)}
-  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--accent-dark)}
-  .btn.ghost{background:#fff;color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
-  .btn.sm{display:inline-block;width:auto;font-size:16px;padding:8px 18px;margin:0;box-shadow:none}
-  .btn:disabled{opacity:.35;box-shadow:none}
-  .sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-  .sec-h .hint{font-size:14px;color:var(--muted)}
-  .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
-  .chip{position:relative;border:2px solid transparent;background:#f6f1ea;border-radius:999px;padding:7px 16px;font-size:18px;font-family:inherit;color:var(--ink);cursor:pointer;line-height:1.4}
-  .chip.sel{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
-  .chip.add{background:#fff;border:2px dashed #d9cfc2;color:var(--muted)}
-  .chip .x{display:none;position:absolute;top:-8px;right:-6px;width:22px;height:22px;border-radius:50%;background:#b5683d;color:#fff;font-size:14px;line-height:22px;text-align:center;font-weight:700}
-  .editing .chip.custom .x{display:block}
-  .sub{font-size:15px;color:var(--muted);margin:14px 0 0}
-  .opts{display:grid;gap:10px;margin-top:10px}
-  .opts.three{grid-template-columns:repeat(3,1fr)}
-  .opt{border:2px solid transparent;background:#f6f1ea;border-radius:16px;padding:11px 6px;font-size:18px;font-family:inherit;color:var(--ink);cursor:pointer;text-align:center}
-  .opt .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:1px}
-  .opt.sel{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
-  input.txt,textarea.txt,select.txt{width:100%;font-size:19px;padding:11px 15px;border-radius:16px;border:2px solid var(--line);font-family:inherit;margin-top:10px;background:#fff;color:var(--ink)}
-  textarea.txt{min-height:110px;resize:vertical;line-height:1.5}
-  .txt:focus{outline:none;border-color:var(--accent)}
-  .addrow{display:flex;gap:8px;align-items:center}
-  .addrow input{flex:1;margin-top:10px}
-  .addrow .btn{margin-top:10px}
-  .wx{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:16px;background:#f6f1ea;font-size:17px}
-  .wx b{font-size:20px}
-  .linkbtn{border:none;background:none;color:var(--accent);font-family:inherit;font-size:15px;cursor:pointer;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
-  .top{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px}
-  .back{border:none;background:none;font-family:inherit;font-size:17px;color:var(--muted);cursor:pointer;padding:6px 0}
-  /* 日历 */
-  .cal-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-  .cal-h button{border:none;background:#f6f1ea;border-radius:50%;width:40px;height:40px;font-size:20px;color:var(--ink);cursor:pointer;font-family:inherit}
-  .cal-h b{font-size:21px}
-  .seg{display:flex;background:#f6f1ea;border-radius:999px;padding:4px;margin:4px 0 14px}
-  .seg button{flex:1;border:none;background:none;border-radius:999px;padding:7px;font-family:inherit;font-size:16px;color:var(--muted);cursor:pointer}
-  .seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-  .cal .wd{text-align:center;font-size:13px;color:var(--muted)}
-  .cal .d{aspect-ratio:1;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:17px;background:#f8f4ee;color:#b9ada0;border:none;font-family:inherit;cursor:default;padding:0}
-  .cal .d.has{color:#fff;font-weight:700;cursor:pointer}
-  .cal .d.today{box-shadow:0 0 0 2px var(--ink) inset}
-  .cal .d.future{opacity:.45}
-  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted);margin-top:14px}
-  .legend b{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:middle}
-  .kv{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:17px}
-  .kv:first-of-type{border-top:none}
-  .kv .k{flex:0 0 76px;color:var(--muted);font-size:15px;padding-top:2px}
-  .kv .v{flex:1}
-  .tag{display:inline-block;border-radius:999px;padding:2px 12px;margin:0 6px 6px 0;font-size:16px;background:#f6f1ea}
-  .pill{display:inline-block;border-radius:999px;padding:3px 14px;color:#fff;font-weight:600;font-size:16px}
-  .modal{position:fixed;inset:0;background:rgba(40,30,20,.38);display:flex;align-items:flex-end;justify-content:center;z-index:20}
-  .modal .sheet{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:28px 28px 0 0;padding:20px 18px 30px}
-  @media(min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:28px}}
-  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 22px;font-size:16px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none}
-  .toast.on{opacity:1}
-  .foot{font-size:13px;color:var(--muted);text-align:center;margin-top:28px;line-height:1.9}
-  .foot a,.foot button{color:var(--muted);background:none;border:none;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  body{background:radial-gradient(120% 60% at 50% -10%,#fbf3e6 0%,var(--paper) 60%) fixed}
+  button{font-family:inherit;color:inherit}
+  .wrap{max-width:520px;margin:0 auto;padding:22px 20px 120px}
   .hidden{display:none!important}
+
+  /* 首页 */
+  .masthead{padding:28px 4px 6px}
+  .masthead .wk{font-size:14px;letter-spacing:4px;color:var(--soft)}
+  .masthead .day{font-family:var(--serif);font-size:44px;font-weight:600;letter-spacing:2px;margin:2px 0 0;line-height:1.2}
+  .week{display:flex;justify-content:space-between;margin:34px 0 8px;padding:18px 14px;background:var(--sheet);border-radius:22px;box-shadow:0 1px 0 var(--hair),0 10px 30px rgba(120,95,60,.05)}
+  .week button{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;padding:0;flex:1}
+  .week i{width:28px;height:28px;border-radius:50%;background:#f0ebe3;display:block;transition:transform .15s}
+  .week button:active i{transform:scale(.9)}
+  .week span{font-size:12px;color:var(--faint)}
+  .week .now span{color:var(--ink);font-weight:600}
+  .week .now i{box-shadow:0 0 0 2px var(--sheet),0 0 0 3.5px var(--ink)}
+  .primary{display:block;width:100%;border:none;border-radius:999px;background:var(--sage);color:#fff;font-size:18px;font-weight:600;letter-spacing:2px;padding:16px;margin-top:22px;cursor:pointer;box-shadow:0 8px 20px rgba(85,125,111,.22)}
+  .primary:active{transform:translateY(1px);background:var(--sage-d)}
+  .quiet{display:block;width:100%;border:none;background:none;color:var(--sage-d);font-size:16px;letter-spacing:2px;padding:14px;margin-top:4px;cursor:pointer}
+  .foot{margin-top:60px;text-align:center;font-size:12.5px;color:var(--faint)}
+  .foot button{border:none;background:none;color:var(--faint);font-size:12.5px;cursor:pointer;padding:4px 8px}
+
+  /* 日记页 */
+  .bar{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+  .back{border:none;background:none;font-size:15px;color:var(--soft);cursor:pointer;padding:8px 0;letter-spacing:1px}
+  .page{background:var(--sheet);border-radius:26px;padding:26px 22px 10px;box-shadow:0 1px 0 var(--hair),0 14px 40px rgba(120,95,60,.06)}
+  .page-date{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--hair)}
+  .page-date b{font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:1px}
+  .page-date label{position:relative;font-size:13px;color:var(--soft);letter-spacing:1px;cursor:pointer}
+  .page-date input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .sec{padding:20px 0 18px;border-bottom:1px solid var(--hair)}
+  .sec:last-of-type{border-bottom:none}
+  .lab{display:flex;justify-content:space-between;align-items:center;font-size:13px;letter-spacing:4px;color:var(--soft);margin-bottom:12px}
+  .lab button{border:none;background:none;font-size:13px;letter-spacing:1px;color:var(--sage-d);cursor:pointer;padding:0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{position:relative;border:none;background:#f4efe8;border-radius:999px;padding:7px 15px;font-size:16px;cursor:pointer;transition:background .15s,color .15s}
+  .chip.sel{background:var(--sage);color:#fff}
+  .chip.add{background:none;color:var(--faint);box-shadow:inset 0 0 0 1px var(--hair)}
+  .chip .x{display:none;position:absolute;top:-7px;right:-5px;width:20px;height:20px;border-radius:50%;background:var(--clay);color:#fff;font-size:13px;line-height:20px;text-align:center}
+  .editing .chip.custom .x{display:block}
+  .gap{height:12px}
+  .seg{display:flex;gap:6px;margin-top:12px}
+  .seg button{flex:1;border:none;background:#f4efe8;border-radius:14px;padding:8px 4px;font-size:14.5px;color:var(--soft);cursor:pointer}
+  .seg button.sel{background:var(--sage-l);color:var(--sage-d);font-weight:600}
+  .addrow{display:flex;gap:8px;margin-top:10px}
+  .addrow input{flex:1;min-width:0;border:none;background:#f4efe8;border-radius:999px;padding:9px 16px;font-size:16px;font-family:inherit;color:var(--ink);outline:none}
+  .addrow button{border:none;background:var(--sage);color:#fff;border-radius:999px;padding:0 18px;font-size:15px;cursor:pointer}
+  .wx{font-family:var(--serif);font-size:22px;margin:0 0 12px}
+  .wx small{font-family:var(--sans);font-size:14px;color:var(--soft);margin-left:8px}
+  /* 心情 / 思维：一排色点 */
+  .dots{display:flex;justify-content:space-between;gap:4px}
+  .dots button{border:none;background:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;padding:2px 0;font-size:13.5px;color:var(--soft)}
+  .dots i{width:34px;height:34px;border-radius:50%;opacity:.28;transition:all .18s}
+  .dots button.sel i{opacity:1;transform:scale(1.12);box-shadow:0 0 0 3px var(--sheet),0 0 0 4.5px currentColor}
+  .dots button span{color:var(--soft)}
+  .dots button.sel span{color:var(--ink);font-weight:600}
+  .note{width:100%;border:none;outline:none;resize:none;font-family:var(--serif);font-size:18px;line-height:34px;color:var(--ink);min-height:136px;padding:0 2px;
+        background:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,var(--hair) 33px,var(--hair) 34px);background-attachment:local}
+  .note::placeholder{color:var(--faint)}
+  .savebar{position:fixed;left:0;right:0;bottom:0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--paper) 55%,rgba(246,242,235,0));z-index:5}
+  .savebar .primary{max-width:480px;margin:0 auto}
+  .shake{animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+  /* 日历 / 规律 */
+  .tabs{display:flex;background:#ede7de;border-radius:999px;padding:4px;margin:0 auto 18px;max-width:240px}
+  .tabs button{flex:1;border:none;background:none;border-radius:999px;padding:8px;font-size:15px;letter-spacing:3px;color:var(--soft);cursor:pointer}
+  .tabs button.on{background:var(--sheet);color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .mhead b{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:1px}
+  .mhead button{border:none;background:none;font-size:24px;color:var(--soft);width:40px;height:40px;cursor:pointer}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px 4px;text-align:center}
+  .cal .wd{font-size:12px;color:var(--faint);padding-bottom:4px}
+  .cal .d{border:none;background:none;aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+  .cal .d span{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--soft)}
+  .cal .d.has span{color:#fff;font-weight:600}
+  .cal .d.today span{box-shadow:0 0 0 2px var(--sheet),0 0 0 3.5px var(--ink)}
+  .cal .d.future{pointer-events:none}
+  .cal .d.future span{color:#ddd5ca}
+  .legend{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--soft);margin:20px 0 12px}
+  .legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+
+  .ai-wait{text-align:center;padding:30px 0 24px}
+  .ai-wait .n{font-family:var(--serif);font-size:44px;font-weight:600}
+  .ai-wait .n small{font-size:20px;color:var(--faint)}
+  .pips{display:flex;justify-content:center;gap:8px;margin:16px 0 18px}
+  .pips i{width:10px;height:10px;border-radius:50%;background:#ebe4da}
+  .pips i.on{background:var(--sage)}
+  .ai-sum{font-family:var(--serif);font-size:20px;line-height:1.75;margin:4px 0 18px}
+  .ai-card{background:#f8f4ee;border-radius:18px;padding:14px 16px;margin:10px 0}
+  .ai-card b{display:block;font-size:16px;margin-bottom:2px}
+  .ai-card p{margin:0;font-size:15px;color:#5f5851}
+  .ai-sug{margin:18px 0 0;padding:0;list-style:none}
+  .ai-sug li{position:relative;padding:0 0 10px 18px;font-size:15.5px}
+  .ai-sug li::before{content:"";position:absolute;left:2px;top:10px;width:6px;height:6px;border-radius:50%;background:var(--sage)}
+  .ai-time{font-size:12.5px;color:var(--faint);text-align:center;margin:16px 0 6px}
+  .loading{display:flex;justify-content:center;gap:7px;padding:40px 0}
+  .loading i{width:9px;height:9px;border-radius:50%;background:var(--sage);animation:blink 1.2s infinite}
+  .loading i:nth-child(2){animation-delay:.2s}.loading i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+
+  /* 底部弹出 */
+  .modal{position:fixed;inset:0;background:rgba(50,40,30,.28);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .2s}
+  .modal .sheet{background:var(--sheet);width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:28px 28px 0 0;padding:12px 22px calc(26px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+  .modal .grab{width:40px;height:4px;border-radius:2px;background:var(--hair);margin:0 auto 18px}
+  @media(min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:28px}}
+  @keyframes fade{from{opacity:0}} @keyframes up{from{transform:translateY(30px);opacity:.6}}
+  .dl{display:grid;grid-template-columns:52px 1fr;gap:12px 10px;margin:18px 0 6px;font-size:16px}
+  .dl dt{font-size:12.5px;letter-spacing:3px;color:var(--faint);padding-top:3px}
+  .dl dd{margin:0}
+  .t{display:inline-block;background:#f4efe8;border-radius:999px;padding:1px 11px;margin:0 5px 5px 0;font-size:15px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
+  .sheet .note-view{font-family:var(--serif);font-size:17px;line-height:1.8}
+  .sheet textarea.box{width:100%;border:none;background:#f4efe8;border-radius:16px;padding:12px;font-size:13px;font-family:ui-monospace,Menlo,monospace;min-height:130px;outline:none;color:var(--ink)}
+  .sheet h3{font-family:var(--serif);font-size:24px;font-weight:600;margin:0 0 6px}
+  .danger{border:none;background:none;color:var(--clay);font-size:14px;cursor:pointer;padding:10px;display:block;margin:4px auto 0}
+  .toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-10px);background:rgba(59,54,49,.92);color:#fff;border-radius:999px;padding:8px 20px;font-size:14.5px;z-index:30;opacity:0;transition:all .25s;pointer-events:none}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .pv{position:fixed;top:10px;right:12px;font-size:11px;letter-spacing:2px;color:var(--soft);background:#ede7de;border-radius:999px;padding:3px 10px;z-index:4}
 </style>
 </head>
 <body>
@@ -85,288 +141,326 @@
 
 <script>
 /* ================================================================
-   伴侣日记：照顾者每天记一次 TA 的活动、运动、饮食、用药、天气、心情和思维状态。
-   数据存在这台手机的浏览器里（localStorage），每次保存同时匿名上传一份（banlv_save），
-   发码助手里能看到；同一部手机 = 同一位用户，不含姓名。
-   每条记录的结构是固定的，以后做"前一天做了什么 → 第二天状态"的规律分析时，
-   直接把 RECORDS 按日期排好发给分析接口即可（见文件末尾 exportForAnalysis）。
+   伴侣日记：照顾者每天为 TA 记一页：天气、活动、运动、饮食、药、睡眠、心情、思维状态、随手记。
+   - 记录存在手机浏览器里（localStorage），每次保存同时匿名上传（banlv_save），发码助手里能看。
+   - "规律"页调用 Edge Function banlv-analyze：程序先算统计，AI 再读成人话；结果也存一份给发码助手。
+   - ?preview=1：用示例数据看效果，不读写本机记录、不上传、不调用 AI。
    ================================================================ */
 const $app=document.getElementById("app");
-const K_DEV="banlv-device-v1", K_REC="banlv-records-v1", K_OPT="banlv-custom-v1", K_LOC="banlv-location-v1";
-const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
-const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast("保存失败：浏览器存储已满或被禁用")}};
+const PREVIEW=new URLSearchParams(location.search).has("preview");
+const K_DEV="banlv-device-v1", K_REC="banlv-records-v1", K_OPT="banlv-custom-v1", K_LOC="banlv-location-v1", K_AI="banlv-ai-v1";
+const MEM={}; // 预览模式下的"存储"
+const load=(k,d)=>{ if(PREVIEW) return k in MEM?JSON.parse(MEM[k]):d; try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d} };
+const store=(k,v)=>{ if(PREVIEW){MEM[k]=JSON.stringify(v);return} try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast("保存失败")} };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseKey=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
-const WEEK=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
-const niceDate=k=>{const d=parseKey(k);return `${d.getMonth()+1}月${d.getDate()}日 ${WEEK[d.getDay()]}`};
-function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1800)}
+const WEEK=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"], WS="日一二三四五六";
+const md=k=>{const d=parseKey(k);return `${d.getMonth()+1}月${d.getDate()}日`};
+const TODAY=()=>dkey(new Date());
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1600)}
 
-/* ============ 匿名上传（发码助手里看） ============ */
+/* ============ 匿名上传 ============ */
 const SB="https://mjsgcvuyousczqexxszs.supabase.co", SBKEY="sb_publishable_WEmGQIZnbWUMSXm9oKSWdQ_l7tDrIIE";
 function deviceId(){let d=load(K_DEV,null);if(!d){d="b"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);store(K_DEV,d)}return d}
 // 先走 test.spelloapp.com 的 /api 代理（国内也能连），不通再直连 Supabase；失败不打扰用户，本机记录照样保存
-function rpc(fn,args){const body=JSON.stringify(args),h={"Content-Type":"application/json","apikey":SBKEY};
+function rpc(fn,args){ if(PREVIEW) return Promise.resolve();
+  const body=JSON.stringify(args),h={"Content-Type":"application/json","apikey":SBKEY};
   const send=url=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:true}).then(r=>{clearTimeout(t);if(!r.ok)throw 0})};
   return send("/api/rpc/"+fn).catch(()=>send(SB+"/rest/v1/rpc/"+fn)).catch(()=>{});}
 const upload=r=>rpc("banlv_save",{p_device:deviceId(),p_date:r.date,p_data:r});
 const unupload=k=>rpc("banlv_delete",{p_device:deviceId(),p_date:k});
 
 /* ============ 选项 ============ */
-// 预设选项不能删；用户自己加的存在 K_OPT 里，下次还在
 const PRESET={
   activity:["打牌","背诗","做题","背单词","旅游","开车","做饭"],
   exercise:["散步","跑步","太极拳","八段锦","游泳","乒乓球","羽毛球","广场舞","骑车","爬山","做操","瑜伽"],
-  // 饮食分两组：前一组是常说的"护脑"食物（地中海 / MIND 饮食里常见的），后一组是日常饭菜
+  // 前一组是常说的"护脑"食物（地中海 / MIND 饮食里常见的），后一组是日常饭菜；页面上不写组名，只用间隔分开
   foodGood:["三文鱼","深海鱼","沙拉","绿叶菜","西兰花","蓝莓","坚果","核桃","橄榄油","牛油果","全麦 / 粗粮","豆类","豆腐","鸡蛋","绿茶"],
   foodDaily:["米饭","面条","馒头 / 包子","饺子","粥","鸡肉","猪肉","牛肉","羊肉","鱼虾","青菜","水果","牛奶 / 酸奶","甜点","油炸食品","咸菜 / 腌制品","喝酒"],
   meds:["银杏叶","姜黄素","鱼油","维生素 B","维生素 D","维生素 E","卵磷脂","辅酶 Q10","益生菌","降压药","降糖药","安眠药"]
 };
-const MOOD=[
-  {k:"happy",t:"开心",c:"#4f8f7c"},{k:"calm",t:"平静",c:"#8db7a6"},{k:"so",t:"一般",c:"#d9b866"},
-  {k:"low",t:"低落",c:"#8c9cc0"},{k:"irritable",t:"烦躁",c:"#d98b5f"},{k:"anxious",t:"焦虑",c:"#b5683d"}];
+const MOOD=[{k:"happy",t:"开心",c:"#7fae8f"},{k:"calm",t:"平静",c:"#a7c7b8"},{k:"so",t:"一般",c:"#e2c785"},
+  {k:"low",t:"低落",c:"#9eabcb"},{k:"irritable",t:"烦躁",c:"#e0a07a"},{k:"anxious",t:"焦虑",c:"#c98068"}];
 const MIND=[ // 日历按思维状态着色
-  {k:"sharp",t:"很清楚",c:"#4f8f7c"},{k:"normal",t:"正常",c:"#8db7a6"},{k:"bitslow",t:"有点慢",c:"#d9b866"},
-  {k:"slow",t:"很慢",c:"#d98b5f"},{k:"confused",t:"糊涂",c:"#b5683d"}];
+  {k:"sharp",t:"很清楚",c:"#6f9a8a"},{k:"normal",t:"正常",c:"#a3c3b4"},{k:"bitslow",t:"有点慢",c:"#e0c27c"},
+  {k:"slow",t:"很慢",c:"#e09a72"},{k:"confused",t:"糊涂",c:"#c47a62"}];
 const SLEEP=[{k:"good",t:"好"},{k:"so",t:"一般"},{k:"bad",t:"不好"}];
-const EXMIN=[{k:"lt30",t:"半小时内"},{k:"30-60",t:"半小时到1小时"},{k:"gt60",t:"1小时以上"}];
-// 天气：Open-Meteo 的 WMO 天气代码 → 中文
+const EXMIN=[{k:"lt30",t:"半小时内"},{k:"30-60",t:"半小时到一小时"},{k:"gt60",t:"一小时以上"}];
 const WX=["晴","多云","阴","雾","小雨","大雨","雷雨","雪"];
 function wmo(c){ if(c<=1)return"晴"; if(c<=2)return"多云"; if(c===3)return"阴"; if(c<=48)return"雾";
   if(c>=95)return"雷雨"; if((c>=71&&c<=77)||c===85||c===86)return"雪"; if(c===65||c===82||c===67)return"大雨"; return"小雨"; }
-const custom=()=>({activity:[],exercise:[],food:[],meds:[],...load(K_OPT,{})}); // 补齐后来新加的分组（比如 activity）
+const custom=()=>({activity:[],exercise:[],food:[],meds:[],...load(K_OPT,{})}); // 补齐后来新加的分组
 const R=()=>load(K_REC,{});
+const mindOf=r=>r&&MIND.find(x=>x.k===r.mind);
 
 /* ============ 首页 ============ */
 function home(){
   $app.onclick=null;
-  const recs=R(), today=dkey(new Date()), done=recs[today], n=Object.keys(recs).length, d=new Date();
-  $app.innerHTML=`<div class="hero"><div class="date">${niceDate(today)}</div><h1>伴侣日记</h1>
-    <p class="muted" style="margin:0">${done?"今天已经记好了，可以随时修改。":"花两分钟，记下 TA 今天的情况。"}</p>
-    <button class="btn" id="go">${done?"修改今天的记录":"记录今天"}</button>
-    <button class="btn ghost" id="cal" style="background:rgba(255,255,255,.7)">日历${n?`（已记 ${n} 天）`:""}</button></div>
-    ${n?recentCard(recs):""}
-    <p class="foot">记录保存在这台手机上，并匿名备份一份（不含姓名、电话）<br><button id="exp">备份记录</button> · <button id="imp">恢复备份</button></p>`;
+  const recs=R(), now=new Date(), today=TODAY();
+  let week="";
+  for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);const k=dkey(d),m=mindOf(recs[k]);
+    week+=`<button data-day="${k}" class="${i===0?"now":""}"><i style="${m?`background:${m.c}`:""}"></i><span>${i===0?"今":WS[d.getDay()]}</span></button>`}
+  $app.innerHTML=`${PREVIEW?`<span class="pv">预览</span>`:""}
+    <div class="masthead"><div class="wk">${WEEK[now.getDay()]}</div><div class="day">${md(today)}</div></div>
+    <div class="week">${week}</div>
+    <button class="primary" id="go">${recs[today]?"翻开今天":"写今天"}</button>
+    <button class="quiet" id="cal">日历</button>
+    <div class="foot"><button id="exp">备份</button>·<button id="imp">恢复</button></div>`;
   $app.querySelector("#go").onclick=()=>form(today);
   $app.querySelector("#cal").onclick=()=>calendar();
   $app.querySelector("#exp").onclick=backup;
   $app.querySelector("#imp").onclick=restore;
-  $app.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>detail(b.dataset.day));
-}
-function recentCard(recs){
-  const ks=Object.keys(recs).sort().reverse().slice(0,5);
-  return `<div class="card"><h3>最近几天</h3>${ks.map(k=>{const r=recs[k],m=MOOD.find(x=>x.k===r.mood),i=MIND.find(x=>x.k===r.mind);
-    return `<div class="kv" data-day="${k}" style="cursor:pointer;align-items:center"><div class="k">${parseKey(k).getMonth()+1}/${parseKey(k).getDate()}</div><div class="v">
-    ${m?`<span class="pill" style="background:${m.c}">${m.t}</span> `:""}${i?`<span class="tag">思维${i.t}</span>`:""}</div><span class="muted small">›</span></div>`}).join("")}</div>`;
+  $app.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>recs[b.dataset.day]?detail(b.dataset.day):form(b.dataset.day));
 }
 
-/* ============ 记录表单 ============ */
+/* ============ 写一页 ============ */
+let DRAFT=null;
 function form(day){
   const old=R()[day];
   const F=old?{activity:[],...JSON.parse(JSON.stringify(old))}:{date:day,activity:[],exercise:[],exMin:null,food:[],meds:[],weather:null,temp:null,sleep:null,mood:null,mind:null,note:""};
-  const C=custom();
-  const chipList=(name,list,sel,isCustom)=>list.map(x=>`<button class="chip${sel.includes(x)?" sel":""}${isCustom?" custom":""}" data-g="${name}" data-v="${esc(x)}">${esc(x)}${isCustom?`<span class="x" data-del="${name}">×</span>`:""}</button>`).join("");
-  const group=(name,title,hint,body)=>`<div class="card" id="g-${name}"><div class="sec-h"><h3>${title}</h3><span class="hint">${hint}</span></div>${body}
-    <div class="addrow hidden" id="add-${name}"><input class="txt" placeholder="写下新的选项" maxlength="20"><button class="btn sm">添加</button></div>
-    <div style="margin-top:8px"><button class="linkbtn" data-edit="${name}">${C[name].length?"管理自己加的选项":""}</button></div></div>`;
-  const single=(id,arr,val,cls)=>`<div class="opts ${cls||"three"}" data-s="${id}">${arr.map(o=>`<button class="opt${val===o.k?" sel":""}" data-k="${o.k}">${o.c?`<span class="dot" style="background:${o.c}"></span>`:""}${o.t}</button>`).join("")}</div>`;
-  const isToday=day===dkey(new Date());
-  $app.innerHTML=`<div class="top"><button class="back" id="back">‹ 返回</button><span class="muted small">${isToday?"":"补记"}</span></div>
-  <div class="hero" style="padding-bottom:14px"><h2 style="margin:0">${niceDate(day)}</h2>
-    <label class="small muted">换一天记录 <input type="date" class="txt" id="day" value="${day}" max="${dkey(new Date())}" style="margin-top:4px;font-size:17px;padding:8px 12px"></label></div>
+  if(DRAFT&&DRAFT.date===day) Object.assign(F,DRAFT); // 添加选项后重画：带回填到一半的内容
+  DRAFT=null;
+  const C=custom(), q=s=>$app.querySelector(s);
+  const chips=(g,list,isC)=>list.map(x=>`<button class="chip${F[g].includes(x)?" sel":""}${isC?" custom":""}" data-g="${g}" data-v="${esc(x)}">${esc(x)}${isC?`<span class="x" data-del="${g}">×</span>`:""}</button>`).join("");
+  const addBtn=g=>`<button class="chip add" data-add="${g}">＋</button>`;
+  const addRow=g=>`<div class="addrow hidden" id="add-${g}"><input maxlength="20" placeholder="新的选项"><button>添加</button></div>`;
+  const manage=g=>C[g].length?`<button data-edit="${g}">编辑</button>`:"";
+  const seg=(id,arr)=>`<div class="seg" data-s="${id}">${arr.map(o=>`<button class="${F[id]===o.k?"sel":""}" data-k="${o.k}">${o.t}</button>`).join("")}</div>`;
+  const dots=(id,arr)=>`<div class="dots" data-s="${id}">${arr.map(o=>`<button class="${F[id]===o.k?"sel":""}" data-k="${o.k}" style="color:${o.c}"><i style="background:${o.c}"></i><span>${o.t}</span></button>`).join("")}</div>`;
+  const d=parseKey(day);
+  $app.innerHTML=`${PREVIEW?`<span class="pv">预览</span>`:""}
+  <div class="bar"><button class="back" id="back">‹ 返回</button></div>
+  <div class="page">
+    <div class="page-date"><b>${md(day)}</b><label>${WEEK[d.getDay()]} ›<input type="date" id="day" value="${day}" max="${TODAY()}"></label></div>
 
-  <div class="card"><div class="sec-h"><h3>天气</h3><button class="linkbtn" id="wxAuto">自动获取</button></div>
-    <div id="wxBox"></div>
-    <div class="chips" id="wxChips">${WX.map(w=>`<button class="chip${F.weather===w?" sel":""}" data-wx="${w}">${w}</button>`).join("")}</div></div>
+    <div class="sec"><div class="lab">天气<button id="wxAuto">自动</button></div>
+      <div class="wx hidden" id="wxNow"></div>
+      <div class="chips">${WX.map(w=>`<button class="chip${F.weather===w?" sel":""}" data-wx="${w}">${w}</button>`).join("")}</div></div>
 
-  ${group("activity","活动","动脑、出门做的事，可多选",`<div class="chips">${chipList("activity",PRESET.activity,F.activity)}${chipList("activity",C.activity,F.activity,1)}<button class="chip add" data-add="activity">+ 添加</button></div>`)}
+    <div class="sec" id="g-activity"><div class="lab">活动${manage("activity")}</div>
+      <div class="chips">${chips("activity",PRESET.activity)}${chips("activity",C.activity,1)}${addBtn("activity")}</div>${addRow("activity")}</div>
 
-  ${group("exercise","运动","可多选",`<div class="chips">${chipList("exercise",PRESET.exercise,F.exercise)}${chipList("exercise",C.exercise,F.exercise,1)}<button class="chip add" data-add="exercise">+ 添加</button></div>
-    <p class="sub">一共运动了多久？</p>${single("exMin",EXMIN,F.exMin)}`)}
+    <div class="sec" id="g-exercise"><div class="lab">运动${manage("exercise")}</div>
+      <div class="chips">${chips("exercise",PRESET.exercise)}${chips("exercise",C.exercise,1)}${addBtn("exercise")}</div>${addRow("exercise")}
+      ${seg("exMin",EXMIN)}</div>
 
-  ${group("food","饮食","今天吃了什么，可多选",`<p class="sub" style="margin-top:6px">对大脑好的</p><div class="chips">${chipList("food",PRESET.foodGood,F.food)}</div>
-    <p class="sub">日常饭菜</p><div class="chips">${chipList("food",PRESET.foodDaily,F.food)}${chipList("food",C.food,F.food,1)}<button class="chip add" data-add="food">+ 添加</button></div>`)}
+    <div class="sec" id="g-food"><div class="lab">饮食${manage("food")}</div>
+      <div class="chips">${chips("food",PRESET.foodGood)}</div><div class="gap"></div>
+      <div class="chips">${chips("food",PRESET.foodDaily)}${chips("food",C.food,1)}${addBtn("food")}</div>${addRow("food")}</div>
 
-  ${group("meds","药和保健品","今天吃了的",`<div class="chips">${chipList("meds",PRESET.meds,F.meds)}${chipList("meds",C.meds,F.meds,1)}<button class="chip add" data-add="meds">+ 添加</button></div>`)}
+    <div class="sec" id="g-meds"><div class="lab">药与保健品${manage("meds")}</div>
+      <div class="chips">${chips("meds",PRESET.meds)}${chips("meds",C.meds,1)}${addBtn("meds")}</div>${addRow("meds")}</div>
 
-  <div class="card"><h3>昨晚睡得怎么样？</h3>${single("sleep",SLEEP,F.sleep)}</div>
-  <div class="card"><h3>今天的心情</h3>${single("mood",MOOD,F.mood)}</div>
-  <div class="card"><h3>今天的反应和思维</h3><p class="small muted" style="margin:0">说话、回答问题、做事的时候</p>${single("mind",MIND,F.mind)}</div>
+    <div class="sec"><div class="lab">昨晚睡眠</div>${seg("sleep",SLEEP)}</div>
+    <div class="sec" id="s-mood"><div class="lab">心情</div>${dots("mood",MOOD)}</div>
+    <div class="sec" id="s-mind"><div class="lab">思维</div>${dots("mind",MIND)}</div>
+    <div class="sec"><div class="lab">随手记</div><textarea class="note" id="note" placeholder="今天……">${esc(F.note)}</textarea></div>
+  </div>
+  <div class="savebar"><button class="primary" id="save">收好这一页</button></div>`;
 
-  <div class="card"><h3>备注</h3><textarea class="txt" id="note" placeholder="今天有什么特别的事？比如忘了什么、说了什么、和平时不一样的地方">${esc(F.note)}</textarea></div>
-  <p id="miss" class="small" style="color:var(--warn);text-align:center;min-height:22px;margin:6px 0 0"></p>
-  <button class="btn" id="save">保存</button>`;
-
-  const q=s=>$app.querySelector(s);
   q("#back").onclick=home;
-  q("#day").onchange=e=>{const v=e.target.value; if(v&&v<=dkey(new Date())) form(v)};
-  // 天气
-  const drawWx=()=>{q("#wxBox").innerHTML=F.weather?`<div class="wx"><b>${F.weather}</b>${F.temp?`<span>${esc(F.temp)}</span>`:""}</div>`:`<p class="small muted" style="margin:6px 0 0">点"自动获取"，或直接在下面选</p>`;
+  q("#day").onchange=e=>{const v=e.target.value;if(v&&v<=TODAY())form(v)};
+  const drawWx=()=>{const n=q("#wxNow");n.classList.toggle("hidden",!F.weather);n.innerHTML=F.weather?`${esc(F.weather)}${F.temp?`<small>${esc(F.temp)}</small>`:""}`:"";
     $app.querySelectorAll("[data-wx]").forEach(b=>b.classList.toggle("sel",b.dataset.wx===F.weather))};
   drawWx();
   $app.querySelectorAll("[data-wx]").forEach(b=>b.onclick=()=>{F.weather=F.weather===b.dataset.wx?null:b.dataset.wx;F.temp=null;drawWx()});
   q("#wxAuto").onclick=()=>autoWeather(day,(w,t)=>{F.weather=w;F.temp=t;drawWx()});
-  // 新记录、还没选天气、之前定位过：直接自动填
   if(!old&&!F.weather&&load(K_LOC,null)) autoWeather(day,(w,t)=>{if(!F.weather){F.weather=w;F.temp=t;drawWx()}},true);
 
-  // 多选 chip
-  $app.onclick=e=>{ // 用 onclick 而不是 addEventListener：表单会重画，避免重复绑定
+  // 多选、添加、删除自定义选项（用 onclick：表单会重画，避免重复绑定）
+  $app.onclick=e=>{
     const del=e.target.closest("[data-del]");
     if(del){e.stopPropagation();const chip=del.parentElement,g=del.dataset.del,v=chip.dataset.v,c=custom();
-      c[g]=c[g].filter(x=>x!==v);store(K_OPT,c);const k=g==="food"?"food":g;F[k]=F[k].filter(x=>x!==v);chip.remove();return}
+      c[g]=c[g].filter(x=>x!==v);store(K_OPT,c);F[g]=F[g].filter(x=>x!==v);chip.remove();return}
     const chip=e.target.closest(".chip[data-g]");
-    if(chip){const g=chip.dataset.g,v=chip.dataset.v,a=F[g];const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);chip.classList.toggle("sel",i<0);return}
+    if(chip){const a=F[chip.dataset.g],v=chip.dataset.v,i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);chip.classList.toggle("sel",i<0);return}
     const add=e.target.closest("[data-add]");
     if(add){const row=q("#add-"+add.dataset.add);row.classList.remove("hidden");row.querySelector("input").focus();return}
     const ed=e.target.closest("[data-edit]");
-    if(ed){const card=q("#g-"+ed.dataset.edit);const on=card.classList.toggle("editing");ed.textContent=on?"完成":"管理自己加的选项";return}
+    if(ed){const on=q("#g-"+ed.dataset.edit).classList.toggle("editing");ed.textContent=on?"完成":"编辑";return}
   };
   ["activity","exercise","food","meds"].forEach(g=>{const row=q("#add-"+g),inp=row.querySelector("input");
     const doAdd=()=>{const v=inp.value.trim().replace(/\s+/g," ");if(!v)return;const c=custom();
       const all=g==="food"?PRESET.foodGood.concat(PRESET.foodDaily,c.food):PRESET[g].concat(c[g]);
       if(!all.includes(v)){c[g].push(v);store(K_OPT,c)}
       if(!F[g].includes(v))F[g].push(v);
-      rerender(); };
+      F.note=q("#note").value; DRAFT=F; const y=scrollY; form(day); scrollTo(0,y); };
     row.querySelector("button").onclick=doAdd; inp.addEventListener("keydown",e=>{if(e.key==="Enter")doAdd()}); });
-  // 重新画表单但保留填到一半的内容
-  const rerender=()=>{F.note=q("#note").value; DRAFT=F; form(day); }; // 不写入存储，只把填到一半的内容带给重画后的表单
-  if(DRAFT&&DRAFT.date===day){Object.assign(F,DRAFT);DRAFT=null;
-    $app.querySelectorAll(".chip[data-g]").forEach(c=>c.classList.toggle("sel",F[c.dataset.g].includes(c.dataset.v)));
-    $app.querySelectorAll("[data-s]").forEach(box=>box.querySelectorAll(".opt").forEach(o=>o.classList.toggle("sel",F[box.dataset.s]===o.dataset.k)));
-    q("#note").value=F.note||""; drawWx(); }
 
-  // 单选
-  $app.querySelectorAll("[data-s]").forEach(box=>box.querySelectorAll(".opt").forEach(o=>o.onclick=()=>{
-    const id=box.dataset.s;F[id]=F[id]===o.dataset.k?null:o.dataset.k;box.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x.dataset.k===F[id]))}));
+  // 单选（再点一次取消）
+  $app.querySelectorAll("[data-s]").forEach(box=>box.querySelectorAll("button").forEach(o=>o.onclick=()=>{
+    const id=box.dataset.s;F[id]=F[id]===o.dataset.k?null:o.dataset.k;
+    box.querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x.dataset.k===F[id]))}));
 
   q("#save").onclick=()=>{
     F.note=q("#note").value.trim();
-    if(!F.mood||!F.mind){q("#miss").textContent="请至少选一下今天的心情和思维状态";(F.mood?q("[data-s=mind]"):q("[data-s=mood]")).scrollIntoView({behavior:"smooth",block:"center"});return}
+    // 心情和思维是分析的依据，必须选；没选就轻轻晃一下那一栏，不弹文字
+    const miss=!F.mood?"#s-mood":!F.mind?"#s-mind":null;
+    if(miss){const el=q(miss);el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake");return}
     const recs=R(); F.updated=Date.now(); recs[day]=F; store(K_REC,recs); upload(F);
-    toast("已保存"); calendar(parseKey(day));
+    toast("收好了"); TAB="cal"; calendar(parseKey(day));
   };
 }
-let DRAFT=null;
 
 /* ============ 自动天气（Open-Meteo，免费、不用密钥） ============ */
 function autoWeather(day,cb,quiet){
   const got=(lat,lon)=>{
-    const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&past_days=92&forecast_days=1`;
-    fetch(u).then(r=>r.json()).then(j=>{const i=j.daily.time.indexOf(day);
-      if(i<0){if(!quiet)toast("这一天的天气查不到，请手动选");return}
-      cb(wmo(j.daily.weather_code[i]),`${Math.round(j.daily.temperature_2m_min[i])}~${Math.round(j.daily.temperature_2m_max[i])}°C`);
-      if(!quiet)toast("已获取天气")}).catch(()=>{if(!quiet)toast("网络不好，请手动选择天气")});
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&past_days=92&forecast_days=1`)
+      .then(r=>r.json()).then(j=>{const i=j.daily.time.indexOf(day);if(i<0){if(!quiet)toast("查不到这一天");return}
+        cb(wmo(j.daily.weather_code[i]),`${Math.round(j.daily.temperature_2m_min[i])}~${Math.round(j.daily.temperature_2m_max[i])}°C`)})
+      .catch(()=>{if(!quiet)toast("网络不太好")});
   };
   const saved=load(K_LOC,null);
   if(quiet){if(saved)got(saved.lat,saved.lon);return}
   if(!navigator.geolocation){askCity(got);return}
-  toast("正在定位…");
   navigator.geolocation.getCurrentPosition(p=>{const lat=+p.coords.latitude.toFixed(2),lon=+p.coords.longitude.toFixed(2);store(K_LOC,{lat,lon});got(lat,lon)},
     ()=>{ if(saved) got(saved.lat,saved.lon); else askCity(got); },{timeout:8000,maximumAge:36e5});
 }
-// 定位不了（比如微信里没开权限）：输入城市名查坐标
+// 定位不了（比如微信里没开权限）：输入城市名查坐标，只问一次
 function askCity(got){
-  const m=modal(`<h2>你们在哪个城市？</h2><p class="small muted">定位没成功，写下城市名就能查到天气，只需要一次。</p>
-    <input class="txt" id="ci" placeholder="比如：北京、苏黎世"><p id="cm" class="small" style="color:var(--warn);min-height:22px;margin:6px 0 0"></p>
-    <button class="btn" id="cg">确定</button><button class="btn ghost" id="cx">算了，手动选</button>`);
-  m.querySelector("#cx").onclick=()=>m.remove();
-  m.querySelector("#cg").onclick=()=>{const n=m.querySelector("#ci").value.trim();if(!n)return;
+  const m=modal(`<h3>在哪个城市？</h3><div class="addrow" style="margin-top:14px"><input id="ci" placeholder="北京、苏黎世……"><button id="cg">好</button></div>`);
+  const go=()=>{const n=m.querySelector("#ci").value.trim();if(!n)return;
     fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(n)}&count=1&language=zh`).then(r=>r.json()).then(j=>{
-      const g=j.results&&j.results[0];if(!g){m.querySelector("#cm").textContent="没找到这个城市，换个写法试试";return}
-      const loc={lat:+g.latitude.toFixed(2),lon:+g.longitude.toFixed(2),name:g.name};store(K_LOC,loc);m.remove();got(loc.lat,loc.lon)})
-      .catch(()=>{m.querySelector("#cm").textContent="网络不好，请稍后再试"})};
+      const g=j.results&&j.results[0];if(!g){toast("没找到这个城市");return}
+      const loc={lat:+g.latitude.toFixed(2),lon:+g.longitude.toFixed(2)};store(K_LOC,loc);m.remove();got(loc.lat,loc.lon)}).catch(()=>toast("网络不太好"))};
+  m.querySelector("#cg").onclick=go; m.querySelector("#ci").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
 }
 
-/* ============ 日历 ============ */
+/* ============ 日历 / 规律 ============ */
+let TAB="cal", MONTH=null;
 function calendar(month){
   $app.onclick=null;
-  const m=month?new Date(month.getFullYear(),month.getMonth(),1):new Date(new Date().getFullYear(),new Date().getMonth(),1);
-  const recs=R(), today=dkey(new Date()), SCALE=MIND; // 日历只按思维状态着色
+  if(month) MONTH=new Date(month.getFullYear(),month.getMonth(),1);
+  if(!MONTH){const n=new Date();MONTH=new Date(n.getFullYear(),n.getMonth(),1)}
+  $app.innerHTML=`${PREVIEW?`<span class="pv">预览</span>`:""}
+    <div class="bar"><button class="back" id="back">‹ 返回</button></div>
+    <div class="tabs"><button data-t="cal" class="${TAB==="cal"?"on":""}">日历</button><button data-t="ai" class="${TAB==="ai"?"on":""}">规律</button></div>
+    <div class="page" id="pane"></div>`;
+  $app.querySelector("#back").onclick=home;
+  $app.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{TAB=b.dataset.t;calendar()});
+  TAB==="cal"?drawMonth():drawAI();
+}
+function drawMonth(){
+  const m=MONTH, recs=R(), today=TODAY(), pane=document.getElementById("pane");
   const first=m.getDay(), days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
-  let cells=["日","一","二","三","四","五","六"].map(w=>`<div class="wd">${w}</div>`).join("")+"<div></div>".repeat(first);
-  let cnt=0;
-  for(let i=1;i<=days;i++){const k=dkey(new Date(m.getFullYear(),m.getMonth(),i)),r=recs[k],s=r&&SCALE.find(x=>x.k===r.mind);if(r)cnt++;
-    cells+=`<button class="d${r?" has":""}${k===today?" today":""}${k>today?" future":""}" data-k="${k}" style="${r?`background:${s?s.c:"#c9bfb3"}`:""}">${i}</button>`}
-  $app.innerHTML=`<div class="top"><button class="back" id="back">‹ 返回</button><button class="btn sm" id="add">记录今天</button></div>
-  <div class="card"><div class="cal-h"><button id="pm" aria-label="上个月">‹</button><b>${m.getFullYear()}年${m.getMonth()+1}月</b><button id="nm" aria-label="下个月">›</button></div>
-    <p class="small muted" style="margin:0 0 10px;text-align:center">颜色表示当天的思维状态</p>
+  let cells=[...WS].map(w=>`<div class="wd">${w}</div>`).join("")+"<div></div>".repeat(first);
+  for(let i=1;i<=days;i++){const k=dkey(new Date(m.getFullYear(),m.getMonth(),i)),r=recs[k],s=mindOf(r);
+    cells+=`<button class="d${r?" has":""}${k===today?" today":""}${k>today?" future":""}" data-k="${k}"><span style="${r?`background:${s?s.c:"#cfc6ba"}`:""}">${i}</span></button>`}
+  pane.innerHTML=`<div class="mhead"><button id="pm">‹</button><b>${m.getFullYear()}年${m.getMonth()+1}月</b><button id="nm">›</button></div>
     <div class="cal">${cells}</div>
-    <div class="legend">${SCALE.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}</div>
-    <p class="small muted" style="margin:12px 0 0">${cnt?`这个月记了 ${cnt} 天。点有颜色的日子看详细记录，点空白的日子可以补记。`:"这个月还没有记录。点日期可以补记。"}</p></div>`;
-  const q=s=>$app.querySelector(s);
-  q("#back").onclick=home; q("#add").onclick=()=>form(today);
-  q("#pm").onclick=()=>calendar(new Date(m.getFullYear(),m.getMonth()-1,1));
-  q("#nm").onclick=()=>calendar(new Date(m.getFullYear(),m.getMonth()+1,1));
-  $app.querySelectorAll(".cal .d").forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k>today)return;recs[k]?detail(k):form(k)});
+    <div class="legend">${MIND.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}</div>`;
+  pane.querySelector("#pm").onclick=()=>{MONTH=new Date(m.getFullYear(),m.getMonth()-1,1);drawMonth()};
+  pane.querySelector("#nm").onclick=()=>{MONTH=new Date(m.getFullYear(),m.getMonth()+1,1);drawMonth()};
+  pane.querySelectorAll(".cal .d").forEach(b=>b.onclick=()=>{const k=b.dataset.k;recs[k]?detail(k):form(k)});
 }
 
-/* ============ 某一天的详细记录 ============ */
+/* ============ 规律（AI） ============ */
+const NEED=7;
+function drawAI(){
+  const pane=document.getElementById("pane"), n=Object.values(R()).filter(r=>r.mind).length, last=load(K_AI,null);
+  if(n<NEED&&!last){
+    pane.innerHTML=`<div class="ai-wait"><div class="n">${n}<small> / ${NEED}</small></div>
+      <div class="pips">${Array.from({length:NEED},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div>
+      <div style="color:var(--soft);font-size:15px;letter-spacing:1px">记满 ${NEED} 天，就能看看规律</div></div>`;
+    return;
+  }
+  pane.innerHTML=last?aiView(last):`<div class="ai-wait"><div class="n">${n}<small> 天</small></div></div>`;
+  if(n>=NEED){
+    // 今天已经看过就把按钮放轻一点（服务器一天最多 3 次）
+    const ranToday=last&&dkey(new Date(last.created_at))===TODAY();
+    const b=document.createElement("button");b.className=ranToday?"quiet":"primary";b.textContent=last?"再看一次":"看看规律";
+    b.onclick=runAI; pane.appendChild(b)}
+}
+function aiView(a){
+  const r=a.result||{}, d=new Date(a.created_at);
+  return `<div class="ai-sum">${esc(r.summary||"")}</div>
+    ${(r.patterns||[]).map(p=>`<div class="ai-card"><b>${esc(p.title)}</b><p>${esc(p.detail)}</p></div>`).join("")}
+    ${(r.suggestions||[]).length?`<ul class="ai-sug">${r.suggestions.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`:""}
+    <div class="ai-time">${d.getMonth()+1}月${d.getDate()}日 · ${a.days} 天的记录</div>`;
+}
+async function runAI(){
+  const pane=document.getElementById("pane");
+  pane.innerHTML=`<div class="loading"><i></i><i></i><i></i></div>`;
+  if(PREVIEW){ await new Promise(r=>setTimeout(r,1200)); store(K_AI,{...SAMPLE_AI,created_at:new Date().toISOString()}); return drawAI(); }
+  const records=Object.values(R()).sort((a,b)=>a.date<b.date?-1:1).slice(-120);
+  try{
+    const res=await fetch(SB+"/functions/v1/banlv-analyze",{method:"POST",headers:{"Content-Type":"application/json","apikey":SBKEY},body:JSON.stringify({device:deviceId(),records})});
+    const j=await res.json();
+    if(j.result){store(K_AI,j);return drawAI()}
+    toast(j.error==="limit"?"今天看过了，明天再来":j.error==="not enough"?`还差 ${j.need-j.days} 天`:"暂时连不上，稍后再试");
+  }catch(e){toast("暂时连不上，稍后再试")}
+  drawAI();
+}
+
+/* ============ 某一天 ============ */
 function detail(k){
   const r=R()[k]; if(!r) return form(k);
-  const m=MOOD.find(x=>x.k===r.mood), i=MIND.find(x=>x.k===r.mind), sl=SLEEP.find(x=>x.k===r.sleep), ex=EXMIN.find(x=>x.k===r.exMin);
-  const tags=a=>a&&a.length?a.map(x=>`<span class="tag">${esc(x)}</span>`).join(""):`<span class="muted">没有记录</span>`;
-  const row=(t,v)=>`<div class="kv"><div class="k">${t}</div><div class="v">${v}</div></div>`;
-  const box=modal(`<div class="sec-h"><h2>${niceDate(k)}</h2><button class="back" id="x">关闭</button></div>
-    <div class="card" style="margin-top:6px">
-    ${row("心情",m?`<span class="pill" style="background:${m.c}">${m.t}</span>`:"—")}
-    ${row("思维",i?`<span class="pill" style="background:${i.c}">${i.t}</span>`:"—")}
-    ${row("睡眠",sl?sl.t:`<span class="muted">没有记录</span>`)}
-    ${row("天气",r.weather?esc(r.weather)+(r.temp?`　<span class="muted">${esc(r.temp)}</span>`:""):`<span class="muted">没有记录</span>`)}
-    ${row("活动",tags(r.activity))}
-    ${row("运动",tags(r.exercise)+(ex?`<div class="small muted">${ex.t}</div>`:""))}
-    ${row("饮食",tags(r.food))}
-    ${row("药",tags(r.meds))}
-    ${row("备注",r.note?esc(r.note).replace(/\n/g,"<br>"):`<span class="muted">没有</span>`)}</div>
-    <button class="btn" id="ed">修改这一天</button>
-    <p style="text-align:center;margin:16px 0 0"><button class="linkbtn" id="del" style="color:#b5683d">删除这一天的记录</button></p>`);
-  box.querySelector("#x").onclick=()=>box.remove();
+  const m=MOOD.find(x=>x.k===r.mood), i=mindOf(r), sl=SLEEP.find(x=>x.k===r.sleep), ex=EXMIN.find(x=>x.k===r.exMin);
+  const tags=a=>(a||[]).map(x=>`<span class="t">${esc(x)}</span>`).join("");
+  const row=(t,v)=>v?`<dt>${t}</dt><dd>${v}</dd>`:"";
+  const box=modal(`<h3>${md(k)}</h3><div style="color:var(--soft);font-size:14px">${WEEK[parseKey(k).getDay()]}${r.weather?` · ${esc(r.weather)} ${esc(r.temp||"")}`:""}</div>
+    <dl class="dl">
+      ${row("思维",i?`<span class="dot" style="background:${i.c}"></span>${i.t}`:"")}
+      ${row("心情",m?`<span class="dot" style="background:${m.c}"></span>${m.t}`:"")}
+      ${row("睡眠",sl?sl.t:"")}
+      ${row("活动",tags(r.activity))}
+      ${row("运动",tags(r.exercise)+(ex?`<span style="color:var(--soft);font-size:14px">${ex.t}</span>`:""))}
+      ${row("饮食",tags(r.food))}
+      ${row("药",tags(r.meds))}
+    </dl>
+    ${r.note?`<div class="note-view" style="margin:8px 0 4px;padding-top:14px;border-top:1px solid var(--hair)">${esc(r.note).replace(/\n/g,"<br>")}</div>`:""}
+    <button class="primary" id="ed">翻开这一页</button>
+    <button class="danger" id="del">删除</button>`);
   box.querySelector("#ed").onclick=()=>{box.remove();form(k)};
   box.querySelector("#del").onclick=()=>{
-    const c=modal(`<h2>删除这一天？</h2><p>${niceDate(k)} 的记录会被删除，不能恢复。</p><button class="btn" id="y" style="background:#b5683d;box-shadow:none">删除</button><button class="btn ghost" id="n">取消</button>`);
+    const c=modal(`<h3>删除${md(k)}？</h3><div style="color:var(--soft);font-size:15px">删除后不能恢复</div><button class="primary" id="y" style="background:var(--clay);box-shadow:none">删除</button><button class="quiet" id="n">取消</button>`);
     c.querySelector("#n").onclick=()=>c.remove();
-    c.querySelector("#y").onclick=()=>{const recs=R();delete recs[k];store(K_REC,recs);unupload(k);c.remove();box.remove();toast("已删除");calendar(parseKey(k))};
+    c.querySelector("#y").onclick=()=>{const recs=R();delete recs[k];store(K_REC,recs);unupload(k);c.remove();box.remove();toast("已删除");TAB="cal";calendar(parseKey(k))};
   };
 }
-function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="sheet">${html}</div>`;
+function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="sheet"><div class="grab"></div>${html}</div>`;
   m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
 
 /* ============ 备份 / 恢复 ============ */
-// 只存在浏览器里，换手机或清缓存会丢，所以给一个复制粘贴的备份方式（微信里也能用）
+// 换手机或清缓存时用：复制一段文字发给自己（比如微信"文件传输助手"），之后粘贴回来
 function backup(){
   const data=JSON.stringify({v:1,records:R(),custom:custom()});
-  const m=modal(`<h2>备份记录</h2><p class="small muted">复制下面这段文字，发给自己（比如微信"文件传输助手"）保存好。换手机后点"恢复备份"粘贴回来即可。</p>
-    <textarea class="txt" id="bk" readonly style="min-height:140px;font-size:13px">${esc(data)}</textarea>
-    <button class="btn" id="cp">复制</button><button class="btn ghost" id="cl">关闭</button>`);
-  m.querySelector("#cl").onclick=()=>m.remove();
-  m.querySelector("#cp").onclick=()=>{const t=m.querySelector("#bk");t.select();
-    (navigator.clipboard?navigator.clipboard.writeText(data):Promise.reject()).then(()=>toast("已复制")).catch(()=>{try{document.execCommand("copy");toast("已复制")}catch(e){toast("请长按文字手动复制")}})};
+  const m=modal(`<h3>备份</h3><div style="color:var(--soft);font-size:14px;margin-bottom:12px">复制下面的文字，发给自己保存</div><textarea class="box" readonly>${esc(data)}</textarea><button class="primary" id="cp">复制</button>`);
+  m.querySelector("#cp").onclick=()=>{const t=m.querySelector("textarea");t.select();
+    (navigator.clipboard?navigator.clipboard.writeText(data):Promise.reject()).then(()=>toast("已复制")).catch(()=>{try{document.execCommand("copy");toast("已复制")}catch(e){toast("请长按手动复制")}})};
 }
 function restore(){
-  const m=modal(`<h2>恢复备份</h2><p class="small muted">把之前备份的文字粘贴到下面。同一天两边都有的话，保留较新的那条。</p>
-    <textarea class="txt" id="rs" style="min-height:140px;font-size:13px" placeholder="在这里粘贴"></textarea>
-    <p id="rm" class="small" style="color:var(--warn);min-height:22px;margin:6px 0 0"></p>
-    <button class="btn" id="ok">恢复</button><button class="btn ghost" id="cl">取消</button>`);
-  m.querySelector("#cl").onclick=()=>m.remove();
-  m.querySelector("#ok").onclick=()=>{try{const d=JSON.parse(m.querySelector("#rs").value.trim());if(!d||typeof d.records!=="object")throw 0;
+  const m=modal(`<h3>恢复</h3><div style="color:var(--soft);font-size:14px;margin-bottom:12px">粘贴之前备份的文字</div><textarea class="box" placeholder="粘贴在这里"></textarea><button class="primary" id="ok">恢复</button>`);
+  m.querySelector("#ok").onclick=()=>{try{const d=JSON.parse(m.querySelector("textarea").value.trim());if(!d||typeof d.records!=="object")throw 0;
       const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]={...r,date:k};upload(recs[k]);n++}}
       store(K_REC,recs);
       const c=custom();for(const g of ["activity","exercise","food","meds"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
-      m.remove();toast(`已恢复 ${n} 天`);home();
-    }catch(e){m.querySelector("#rm").textContent="这段文字不对，请确认是完整的备份"}};
+      m.remove();toast(`恢复了 ${n} 天`);home();
+    }catch(e){toast("这段文字不完整")}};
 }
 
-/* ============ 给以后的规律分析用 ============ */
-// 按日期排好的记录，每一条带上"前一天"的活动、运动 / 饮食 / 用药 / 睡眠，
-// 方便直接发给分析接口（比如 OpenAI）看：前一天做了什么 → 当天心情和思维有没有变化。
-function exportForAnalysis(){
-  const recs=R(), ks=Object.keys(recs).sort();
-  return ks.map(k=>{const r=recs[k], pd=new Date(parseKey(k));pd.setDate(pd.getDate()-1);const p=recs[dkey(pd)]||null;
-    return {date:k,weather:r.weather,temp:r.temp,mood:r.mood,mind:r.mind,sleep:r.sleep,activity:r.activity||[],exercise:r.exercise,exMin:r.exMin,food:r.food,meds:r.meds,note:r.note,
-      prevDay:p&&{activity:p.activity||[],exercise:p.exercise,exMin:p.exMin,food:p.food,meds:p.meds,sleep:p.sleep,mood:p.mood,mind:p.mind}}});
-}
+/* ============ 给以后的导出 / 调试用 ============ */
+function exportForAnalysis(){ return Object.values(R()).sort((a,b)=>a.date<b.date?-1:1); }
 window.exportForAnalysis=exportForAnalysis;
 
+/* ============ 预览用的示例数据 ============ */
+const SAMPLE_AI={days:18,result:{
+  summary:"这 18 天里，TA 大多数时候思维正常，有 6 天偏慢。偏慢的日子，前一天多半没怎么活动，或者前一晚没睡好。",
+  patterns:[{title:"打牌后的第二天更清楚",detail:"前一天打过牌的 9 天里，第二天思维平均更好一些；没打牌的日子偏慢的多。"},
+            {title:"睡得好的日子更清楚",detail:"睡得好的 12 天，比睡得一般或不好的 6 天，思维明显更好。"}],
+  suggestions:["可以试着隔一天约一次牌局或别的动脑活动。","晚上早一点休息，第二天再记一下状态，看看是否一样。"],noClearPattern:false}};
+function seedPreview(){
+  const recs={}, n=new Date(), ex=["散步","太极拳","八段锦"], foods=[["三文鱼","青菜","米饭"],["鸡蛋","粥","水果"],["猪肉","面条"],["豆腐","绿叶菜","米饭"]];
+  for(let i=18;i>=1;i--){const d=new Date(n);d.setDate(d.getDate()-i);const k=dkey(d),card=i%2===0,good=i%3!==0;
+    recs[k]={date:k,weather:["晴","多云","阴","小雨"][i%4],temp:`${2+i%5}~${9+i%4}°C`,activity:card?["打牌"]:i%5===0?["背诗"]:[],exercise:i%3?[ex[i%3]]:[],exMin:i%3?"30-60":null,
+      food:foods[i%4],meds:["银杏叶"].concat(i%2?["姜黄素"]:[]),sleep:good?"good":i%2?"so":"bad",mood:good?(card?"happy":"calm"):"so",
+      mind:(i%2===1&&good)?"sharp":good?"normal":i%4===0?"slow":"bitslow",note:i===3?"下午找眼镜找了很久，后来在冰箱上面。晚饭后一起散步，心情不错。":"",updated:d.getTime()}}
+  store(K_REC,recs); store(K_OPT,{activity:[],exercise:["门球"],food:[],meds:[]}); store(K_AI,{...SAMPLE_AI,created_at:new Date(Date.now()-864e5).toISOString()});
+}
+
+if(PREVIEW) seedPreview();
 home();
 </script>
 </body>

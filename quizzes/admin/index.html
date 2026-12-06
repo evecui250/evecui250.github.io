@@ -93,6 +93,7 @@
       <a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="../together/?preview=1" target="_blank">我们会在一起吗 · 结果预览</a>
       <a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="../marry/?preview=1" target="_blank">该结婚还是分手 · 结果预览</a>
       <a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="../memory/?preview=1" target="_blank">每日记忆小测 · 结果预览</a>
+      <a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="../banlv/?preview=1" target="_blank">伴侣日记 · 示例预览</a>
     </div>
     <div class="card">
       <h3 style="margin:0 0 10px;font-size:16px">通用兑换码（所有买家用同一个，不限次数）</h3>
@@ -298,16 +299,27 @@ const BL_MOOD={happy:["开心","#4f8f7c"],calm:["平静","#8db7a6"],so:["一般"
 const BL_MIND={sharp:["很清楚","#4f8f7c"],normal:["正常","#8db7a6"],bitslow:["有点慢","#d9b866"],slow:["很慢","#d98b5f"],confused:["糊涂","#b5683d"]};
 const BL_SLEEP={good:"好",so:"一般",bad:"不好"}, BL_EX={"lt30":"半小时内","30-60":"半小时到1小时","gt60":"1小时以上"};
 async function loadBanlv(){
-  let rows; try{ rows=await rpc("admin_banlv",{}); }catch(e){ $("blSum").textContent="读取失败："+e.message; return; }
+  let rows, ais=[]; try{ rows=await rpc("admin_banlv",{}); }catch(e){ $("blSum").textContent="读取失败："+e.message; return; }
+  try{ ais=await rpc("admin_banlv_analyses",{}); }catch(e){}
+  const aiBy={}; ais.forEach(a=>{(aiBy[a.device_id]=aiBy[a.device_id]||[]).push(a)});
+  // 只做过分析、但记录还没上传的手机也要列出来
+  ais.forEach(a=>{ if(!rows.some(r=>r.device_id===a.device_id)) rows.push({device_id:a.device_id,local_date:null,data:null,updated_at:a.created_at,_aiOnly:1}); });
   if(!rows.length){ $("blSum").textContent="还没有人记录过。"; $("blList").innerHTML=""; return; }
   const by={}; rows.forEach(r=>{(by[r.device_id]=by[r.device_id]||[]).push(r)});
   const users=Object.entries(by).map(([id,rs])=>({id,rs:rs.sort((a,b)=>a.local_date<b.local_date?1:-1),last:rs.reduce((m,r)=>r.updated_at>m?r.updated_at:m,"")})).sort((a,b)=>a.last<b.last?1:-1);
-  $("blSum").innerHTML=`共 <b>${users.length}</b> 人，记了 <b>${rows.length}</b> 天`;
+  users.forEach(u=>u.rs=u.rs.filter(r=>!r._aiOnly));
+  $("blSum").innerHTML=`共 <b>${users.length}</b> 人，记了 <b>${rows.filter(r=>!r._aiOnly).length}</b> 天 · 规律分析 <b>${ais.length}</b> 次`;
+  const aiHtml=a=>{const r=a.result||{};return `<div style="font-size:13.5px;margin:8px 0 4px 10px;padding:10px 12px;border-radius:12px;background:#eef4f1;line-height:1.7">
+      <div><b>规律分析</b> <span class="muted">${fmt(a.created_at)} · ${a.days} 天 · ${esc(a.model||"")}</span></div>
+      <div>${esc(r.summary||"")}</div>
+      ${(r.patterns||[]).map(p=>`<div>· <b>${esc(p.title)}</b>：${esc(p.detail)}</div>`).join("")}
+      ${(r.suggestions||[]).map(x=>`<div style="color:#5d8a6a">建议：${esc(x)}</div>`).join("")}</div>`};
   const pill=(m)=>m?`<span style="display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:12px;background:${m[1]}">${m[0]}</span>`:"";
   const list=(t,a)=>a&&a.length?`<div><span style="color:#999">${t}</span> ${a.map(esc).join("、")}</div>`:"";
   $("blList").innerHTML=users.map((u,i)=>`<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-size:14px">
-    <b>用户 #${users.length-i}</b> <span class="muted">${u.rs.length} 天 · 最近 ${fmt(u.last)}</span>
+    <b>用户 #${users.length-i}</b> <span class="muted">${u.rs.length} 天${(aiBy[u.id]||[]).length?` · 分析 ${aiBy[u.id].length} 次`:""} · 最近 ${fmt(u.last)}</span>
     <span style="display:inline-flex;gap:2px;margin-left:6px;vertical-align:middle">${u.rs.slice(0,14).reverse().map(r=>{const m=BL_MIND[r.data.mind];return `<i style="width:9px;height:9px;border-radius:2px;background:${m?m[1]:"#ddd"}" title="${r.local_date}"></i>`}).join("")}</span></summary>
+    ${(aiBy[u.id]||[]).map(aiHtml).join("")}
     ${u.rs.map(r=>{const d=r.data||{};return `<div style="font-size:13.5px;padding:8px 0 8px 10px;border-top:1px dashed var(--line);line-height:1.7">
       <div><b>${esc(r.local_date)}</b>　思维 ${pill(BL_MIND[d.mind])}　心情 ${pill(BL_MOOD[d.mood])}${d.sleep?`　<span style="color:#999">睡眠</span> ${BL_SLEEP[d.sleep]||""}`:""}${d.weather?`　<span style="color:#999">天气</span> ${esc(d.weather)} ${esc(d.temp||"")}`:""}</div>
       ${list("活动",d.activity)}${list("运动",d.exercise)}${d.exMin?`<div><span style="color:#999">运动时长</span> ${BL_EX[d.exMin]||""}</div>`:""}${list("饮食",d.food)}${list("药",d.meds)}
