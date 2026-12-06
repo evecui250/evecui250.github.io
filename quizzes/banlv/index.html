@@ -184,14 +184,40 @@ function toast(t){const e=document.getElementById("toast");e.textContent=t;e.cla
 
 /* ============ 匿名上传 ============ */
 const SB="https://mjsgcvuyousczqexxszs.supabase.co", SBKEY="sb_publishable_WEmGQIZnbWUMSXm9oKSWdQ_l7tDrIIE";
-function deviceId(){let d=load(K_DEV,null);if(!d){d="b"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);store(K_DEV,d)}return d}
-// 先走 test.spelloapp.com 的 /api 代理（国内也能连），不通再直连 Supabase；失败不打扰用户，本机记录照样保存
+// 手机编号 = 恢复码。另存一份到 cookie：有的浏览器（比如微信里）只清 localStorage，这样还能找回来
+const K_SYNC="banlv-synced-v1";
+function ckSet(k,v){try{document.cookie=encodeURIComponent(k)+"="+encodeURIComponent(v)+";path=/;max-age=63072000;SameSite=Lax"}catch(e){}}
+function ckGet(k){try{const m=document.cookie.split("; ").find(x=>x.startsWith(encodeURIComponent(k)+"="));return m?decodeURIComponent(m.split("=").slice(1).join("=")):null}catch(e){return null}}
+function deviceId(){let d=load(K_DEV,null)||ckGet(K_DEV);
+  if(!d){d="b"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+  if(!PREVIEW){store(K_DEV,d);ckSet(K_DEV,d)} return d}
+// 先走 test.spelloapp.com 的 /api 代理（国内也能连），不通再直连 Supabase。返回服务器的 JSON；失败时返回 undefined，不打扰用户
 function rpc(fn,args){ if(PREVIEW) return Promise.resolve();
   const body=JSON.stringify(args),h={"Content-Type":"application/json","apikey":SBKEY};
-  const send=url=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:true}).then(r=>{clearTimeout(t);if(!r.ok)throw 0})};
-  return send("/api/rpc/"+fn).catch(()=>send(SB+"/rest/v1/rpc/"+fn)).catch(()=>{});}
-const upload=r=>rpc("banlv_save",{p_device:deviceId(),p_date:r.date,p_data:r});
-const unupload=k=>rpc("banlv_delete",{p_device:deviceId(),p_date:k});
+  const send=url=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:true}).then(async r=>{clearTimeout(t);if(!r.ok)throw 0;const x=await r.text();return x?JSON.parse(x):null})};
+  return send("/api/rpc/"+fn).catch(()=>send(SB+"/rest/v1/rpc/"+fn)).catch(()=>undefined);}
+// 上传成功才记下"这一版已同步"；没传上去的（比如当时没网），下次打开页面会补传
+function upload(r){ return rpc("banlv_save",{p_device:deviceId(),p_date:r.date,p_data:r}).then(x=>{ if(x!==undefined){const sy=load(K_SYNC,{});sy[r.date]=r.updated||0;store(K_SYNC,sy)} }); }
+const unupload=k=>rpc("banlv_delete",{p_device:deviceId(),p_date:k}).then(()=>{const sy=load(K_SYNC,{});delete sy[k];store(K_SYNC,sy)});
+// 从服务器取回某个恢复码的所有记录，合并进本机（同一天保留较新的）。返回取回的天数；连不上返回 null
+async function pullFrom(code){
+  const rows=await rpc("banlv_load",{p_device:code}); if(!Array.isArray(rows)) return null;
+  const recs=R(), sy=load(K_SYNC,{}), c=custom(); let n=0;
+  const known=g=>g==="food"?PRESET.foodGood.concat(PRESET.foodDaily,c.food):PRESET[g].concat(c[g]);
+  for(const row of rows){const k=String(row.local_date).slice(0,10), r={...row.data,date:k};
+    if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]=r;n++}
+    sy[k]=r.updated||0;
+    // 自定义选项不单独存，从记录里认回来
+    for(const g of ["activity","exercise","food","meds"]) for(const x of r[g]||[]) if(!known(g).includes(x)) c[g].push(x);}
+  store(K_REC,recs); store(K_SYNC,sy); store(K_OPT,c); return n;
+}
+// 打开页面时：本机没记录但有恢复码（cookie 里还在）→ 自动取回；有没传上去的 → 补传
+async function syncOnOpen(){
+  if(PREVIEW) return;
+  const hadCode=load(K_DEV,null)||ckGet(K_DEV);
+  if(hadCode&&!Object.keys(R()).length){const n=await pullFrom(deviceId()); if(n) {toast(`找回了 ${n} 天的记录`); if(document.querySelector(".home")) home();}}
+  const sy=load(K_SYNC,{}); for(const r of Object.values(R())) if(sy[r.date]!==(r.updated||0)) upload(r);
+}
 
 /* ============ 选项 ============ */
 const PRESET={
@@ -366,9 +392,9 @@ function drawMonth(){
   pane.innerHTML=`<div class="mhead"><button id="pm">‹</button><b>${m.getFullYear()}年${m.getMonth()+1}月</b><button id="nm">›</button></div>
     <div class="cal">${cells}</div>
     <div class="legend">${MIND.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}</div>`;
-  const ft=document.createElement("div");ft.className="foot";ft.innerHTML=`<button id="exp">备份</button>·<button id="imp">恢复</button>`;
+  const ft=document.createElement("div");ft.className="foot";ft.innerHTML=`<button id="exp">备份</button>·<button id="imp">恢复</button>·<button id="wipe">删除所有记录</button>`;
   const old=document.querySelector(".wrap > .foot"); if(old) old.remove(); $app.appendChild(ft);
-  ft.querySelector("#exp").onclick=backup; ft.querySelector("#imp").onclick=restore;
+  ft.querySelector("#exp").onclick=backup; ft.querySelector("#imp").onclick=restore; ft.querySelector("#wipe").onclick=wipeAll;
   pane.querySelector("#pm").onclick=()=>{MONTH=new Date(m.getFullYear(),m.getMonth()-1,1);drawMonth()};
   pane.querySelector("#nm").onclick=()=>{MONTH=new Date(m.getFullYear(),m.getMonth()+1,1);drawMonth()};
   pane.querySelectorAll(".cal .d").forEach(b=>b.onclick=()=>{const k=b.dataset.k;recs[k]?detail(k):form(k)});
@@ -499,22 +525,48 @@ function detail(k){
 function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="sheet"><div class="grab"></div>${html}</div>`;
   m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
 
-/* ============ 备份 / 恢复 ============ */
-// 换手机或清缓存时用：复制一段文字发给自己（比如微信"文件传输助手"），之后粘贴回来
+/* ============ 备份 / 恢复 / 删除 ============ */
+// 每次保存都会传到服务器，所以"备份"就是给出恢复码：清理浏览器或换手机后，在"恢复"里输入它就能取回。
+// 老的"复制一段文字"备份也还能粘贴进"恢复"里用。
+const fmtCode=c=>c.replace(/(.{4})(?=.)/g,"$1 ");
 function backup(){
-  const data=JSON.stringify({v:1,records:R(),custom:custom()});
-  const m=modal(`<h3>备份</h3><div style="color:var(--soft);font-size:14px;margin-bottom:12px">复制下面的文字，发给自己保存</div><textarea class="box" readonly>${esc(data)}</textarea><button class="primary" id="cp">复制</button>`);
-  m.querySelector("#cp").onclick=()=>{const t=m.querySelector("textarea");t.select();
-    (navigator.clipboard?navigator.clipboard.writeText(data):Promise.reject()).then(()=>toast("已复制")).catch(()=>{try{document.execCommand("copy");toast("已复制")}catch(e){toast("请长按手动复制")}})};
+  const code=deviceId();
+  const m=modal(`<h3>恢复码</h3><div style="color:var(--soft);font-size:14px;margin-bottom:14px">清理浏览器或换手机后，在"恢复"里输入这个码</div>
+    <div style="font-family:ui-monospace,Menlo,monospace;font-size:20px;white-space:nowrap;text-align:center;background:var(--chip);border-radius:16px;padding:16px;user-select:all">${esc(fmtCode(code))}</div>
+    <button class="primary" id="cp">复制</button>`);
+  m.querySelector("#cp").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(()=>toast("已复制")).catch(()=>toast("请长按手动复制"))};
 }
 function restore(){
-  const m=modal(`<h3>恢复</h3><div style="color:var(--soft);font-size:14px;margin-bottom:12px">粘贴之前备份的文字</div><textarea class="box" placeholder="粘贴在这里"></textarea><button class="primary" id="ok">恢复</button>`);
-  m.querySelector("#ok").onclick=()=>{try{const d=JSON.parse(m.querySelector("textarea").value.trim());if(!d||typeof d.records!=="object")throw 0;
+  const m=modal(`<h3>恢复</h3><div style="color:var(--soft);font-size:14px;margin-bottom:12px">输入恢复码</div><textarea class="box" style="min-height:70px;font-size:18px" placeholder="恢复码"></textarea><button class="primary" id="ok">恢复</button>`);
+  m.querySelector("#ok").onclick=async()=>{const raw=m.querySelector("textarea").value.trim(); if(!raw) return;
+    // 兼容旧版：粘贴的是整段备份文字
+    if(raw.startsWith("{")){try{const d=JSON.parse(raw);if(!d||typeof d.records!=="object")throw 0;
       const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]={...r,date:k};upload(recs[k]);n++}}
       store(K_REC,recs);
       const c=custom();for(const g of ["activity","exercise","food","meds"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
-      m.remove();toast(`恢复了 ${n} 天`);home();
-    }catch(e){toast("这段文字不完整")}};
+      m.remove();toast(`恢复了 ${n} 天`);TAB="cal";calendar();}catch(e){toast("这段文字不完整")} return;}
+    const code=raw.toLowerCase().replace(/[^a-z0-9]/g,"");
+    if(code.length<8){toast("恢复码不对");return}
+    const b=m.querySelector("#ok"); b.disabled=true; b.textContent="正在取回…";
+    const n=await pullFrom(code); b.disabled=false; b.textContent="恢复";
+    if(n===null){toast("暂时连不上，稍后再试");return}
+    if(!n&&!Object.keys(R()).length){toast("这个恢复码没有找到记录");return}
+    // 以后的记录都记在这个恢复码下，本机原来的记录也一起传过去
+    store(K_DEV,code); ckSet(K_DEV,code); store(K_SYNC,{}); for(const r of Object.values(R())) upload(r);
+    m.remove(); toast(`找回了 ${n} 天`); TAB="cal"; calendar();
+  };
+}
+function wipeAll(){
+  const n=Object.keys(R()).length;
+  const c=modal(`<h3>删除所有记录？</h3><div style="color:var(--soft);font-size:15px">${n} 天的记录和规律分析都会删除，服务器上的也一起删，不能恢复</div>
+    <button class="primary" id="y" style="background:var(--clay);box-shadow:none">全部删除</button><button class="quiet" id="n">取消</button>`);
+  c.querySelector("#n").onclick=()=>c.remove();
+  c.querySelector("#y").onclick=async()=>{const b=c.querySelector("#y"); b.disabled=true; b.textContent="正在删除…";
+    const ok=await rpc("banlv_delete_all",{p_device:deviceId()});
+    if(ok===undefined&&!PREVIEW){b.disabled=false;b.textContent="全部删除";toast("暂时连不上，稍后再试");return} // 服务器没删掉就不删本机，免得下次打开又被找回来
+    store(K_REC,{}); store(K_AI,null); store(K_SYNC,{});
+    c.remove(); toast("已全部删除"); home();
+  };
 }
 
 /* ============ 给以后的导出 / 调试用 ============ */
@@ -541,6 +593,7 @@ function seedPreview(){
 
 if(PREVIEW) seedPreview();
 home();
+syncOnOpen();
 </script>
 </body>
 </html>
