@@ -112,10 +112,10 @@ const PRESET={
   meds:["银杏叶","姜黄素","鱼油","维生素 B","维生素 D","维生素 E","卵磷脂","辅酶 Q10","益生菌","降压药","降糖药","安眠药"]
 };
 const CUSTOM_GROUP={exercise:"exercise",food:"foodDaily",meds:"meds"}; // 自定义食物统一放在日常组后面
-const MOOD=[ // 日历按心情着色
+const MOOD=[
   {k:"happy",t:"开心",c:"#4f8f7c"},{k:"calm",t:"平静",c:"#8db7a6"},{k:"so",t:"一般",c:"#d9b866"},
   {k:"low",t:"低落",c:"#8c9cc0"},{k:"irritable",t:"烦躁",c:"#d98b5f"},{k:"anxious",t:"焦虑",c:"#b5683d"}];
-const MIND=[ // 日历也可以按思维状态着色
+const MIND=[ // 日历按思维状态着色
   {k:"sharp",t:"很清楚",c:"#4f8f7c"},{k:"normal",t:"正常",c:"#8db7a6"},{k:"bitslow",t:"有点慢",c:"#d9b866"},
   {k:"slow",t:"很慢",c:"#d98b5f"},{k:"confused",t:"糊涂",c:"#b5683d"}];
 const SLEEP=[{k:"good",t:"好"},{k:"so",t:"一般"},{k:"bad",t:"不好"}];
@@ -266,19 +266,18 @@ function askCity(got){
 }
 
 /* ============ 日历 ============ */
-let CAL_BY="mood";
 function calendar(month){
   $app.onclick=null;
   const m=month?new Date(month.getFullYear(),month.getMonth(),1):new Date(new Date().getFullYear(),new Date().getMonth(),1);
-  const recs=R(), today=dkey(new Date()), SCALE=CAL_BY==="mood"?MOOD:MIND;
+  const recs=R(), today=dkey(new Date()), SCALE=MIND; // 日历只按思维状态着色
   const first=m.getDay(), days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
   let cells=["日","一","二","三","四","五","六"].map(w=>`<div class="wd">${w}</div>`).join("")+"<div></div>".repeat(first);
   let cnt=0;
-  for(let i=1;i<=days;i++){const k=dkey(new Date(m.getFullYear(),m.getMonth(),i)),r=recs[k],s=r&&SCALE.find(x=>x.k===r[CAL_BY]);if(r)cnt++;
+  for(let i=1;i<=days;i++){const k=dkey(new Date(m.getFullYear(),m.getMonth(),i)),r=recs[k],s=r&&SCALE.find(x=>x.k===r.mind);if(r)cnt++;
     cells+=`<button class="d${r?" has":""}${k===today?" today":""}${k>today?" future":""}" data-k="${k}" style="${r?`background:${s?s.c:"#c9bfb3"}`:""}">${i}</button>`}
   $app.innerHTML=`<div class="top"><button class="back" id="back">‹ 返回</button><button class="btn sm" id="add">记录今天</button></div>
   <div class="card"><div class="cal-h"><button id="pm" aria-label="上个月">‹</button><b>${m.getFullYear()}年${m.getMonth()+1}月</b><button id="nm" aria-label="下个月">›</button></div>
-    <div class="seg"><button data-by="mood" class="${CAL_BY==="mood"?"on":""}">按心情</button><button data-by="mind" class="${CAL_BY==="mind"?"on":""}">按思维状态</button></div>
+    <p class="small muted" style="margin:0 0 10px;text-align:center">颜色表示当天的思维状态</p>
     <div class="cal">${cells}</div>
     <div class="legend">${SCALE.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}</div>
     <p class="small muted" style="margin:12px 0 0">${cnt?`这个月记了 ${cnt} 天。点有颜色的日子看详细记录，点空白的日子可以补记。`:"这个月还没有记录。点日期可以补记。"}</p></div>`;
@@ -286,7 +285,6 @@ function calendar(month){
   q("#back").onclick=home; q("#add").onclick=()=>form(today);
   q("#pm").onclick=()=>calendar(new Date(m.getFullYear(),m.getMonth()-1,1));
   q("#nm").onclick=()=>calendar(new Date(m.getFullYear(),m.getMonth()+1,1));
-  $app.querySelectorAll("[data-by]").forEach(b=>b.onclick=()=>{CAL_BY=b.dataset.by;calendar(m)});
   $app.querySelectorAll(".cal .d").forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k>today)return;recs[k]?detail(k):form(k)});
 }
 
