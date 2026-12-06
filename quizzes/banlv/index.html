@@ -86,12 +86,13 @@
 <script>
 /* ================================================================
    伴侣日记：照顾者每天记一次 TA 的活动、运动、饮食、用药、天气、心情和思维状态。
-   数据只存在这台手机的浏览器里（localStorage）。
+   数据存在这台手机的浏览器里（localStorage），每次保存同时匿名上传一份（banlv_save），
+   发码助手里能看到；同一部手机 = 同一位用户，不含姓名。
    每条记录的结构是固定的，以后做"前一天做了什么 → 第二天状态"的规律分析时，
    直接把 RECORDS 按日期排好发给分析接口即可（见文件末尾 exportForAnalysis）。
    ================================================================ */
 const $app=document.getElementById("app");
-const K_REC="banlv-records-v1", K_OPT="banlv-custom-v1", K_LOC="banlv-location-v1";
+const K_DEV="banlv-device-v1", K_REC="banlv-records-v1", K_OPT="banlv-custom-v1", K_LOC="banlv-location-v1";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast("保存失败：浏览器存储已满或被禁用")}};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -101,6 +102,16 @@ const parseKey=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,
 const WEEK=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
 const niceDate=k=>{const d=parseKey(k);return `${d.getMonth()+1}月${d.getDate()}日 ${WEEK[d.getDay()]}`};
 function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1800)}
+
+/* ============ 匿名上传（发码助手里看） ============ */
+const SB="https://mjsgcvuyousczqexxszs.supabase.co", SBKEY="sb_publishable_WEmGQIZnbWUMSXm9oKSWdQ_l7tDrIIE";
+function deviceId(){let d=load(K_DEV,null);if(!d){d="b"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);store(K_DEV,d)}return d}
+// 先走 test.spelloapp.com 的 /api 代理（国内也能连），不通再直连 Supabase；失败不打扰用户，本机记录照样保存
+function rpc(fn,args){const body=JSON.stringify(args),h={"Content-Type":"application/json","apikey":SBKEY};
+  const send=url=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);return fetch(url,{method:"POST",headers:h,body,signal:c.signal,keepalive:true}).then(r=>{clearTimeout(t);if(!r.ok)throw 0})};
+  return send("/api/rpc/"+fn).catch(()=>send(SB+"/rest/v1/rpc/"+fn)).catch(()=>{});}
+const upload=r=>rpc("banlv_save",{p_device:deviceId(),p_date:r.date,p_data:r});
+const unupload=k=>rpc("banlv_delete",{p_device:deviceId(),p_date:k});
 
 /* ============ 选项 ============ */
 // 预设选项不能删；用户自己加的存在 K_OPT 里，下次还在
@@ -136,7 +147,7 @@ function home(){
     <button class="btn" id="go">${done?"修改今天的记录":"记录今天"}</button>
     <button class="btn ghost" id="cal" style="background:rgba(255,255,255,.7)">日历${n?`（已记 ${n} 天）`:""}</button></div>
     ${n?recentCard(recs):""}
-    <p class="foot">记录只保存在这台手机的浏览器里<br><button id="exp">备份记录</button> · <button id="imp">恢复备份</button></p>`;
+    <p class="foot">记录保存在这台手机上，并匿名备份一份（不含姓名、电话）<br><button id="exp">备份记录</button> · <button id="imp">恢复备份</button></p>`;
   $app.querySelector("#go").onclick=()=>form(today);
   $app.querySelector("#cal").onclick=()=>calendar();
   $app.querySelector("#exp").onclick=backup;
@@ -232,7 +243,7 @@ function form(day){
   q("#save").onclick=()=>{
     F.note=q("#note").value.trim();
     if(!F.mood||!F.mind){q("#miss").textContent="请至少选一下今天的心情和思维状态";(F.mood?q("[data-s=mind]"):q("[data-s=mood]")).scrollIntoView({behavior:"smooth",block:"center"});return}
-    const recs=R(); F.updated=Date.now(); recs[day]=F; store(K_REC,recs);
+    const recs=R(); F.updated=Date.now(); recs[day]=F; store(K_REC,recs); upload(F);
     toast("已保存"); calendar(parseKey(day));
   };
 }
@@ -314,7 +325,7 @@ function detail(k){
   box.querySelector("#del").onclick=()=>{
     const c=modal(`<h2>删除这一天？</h2><p>${niceDate(k)} 的记录会被删除，不能恢复。</p><button class="btn" id="y" style="background:#b5683d;box-shadow:none">删除</button><button class="btn ghost" id="n">取消</button>`);
     c.querySelector("#n").onclick=()=>c.remove();
-    c.querySelector("#y").onclick=()=>{const recs=R();delete recs[k];store(K_REC,recs);c.remove();box.remove();toast("已删除");calendar(parseKey(k))};
+    c.querySelector("#y").onclick=()=>{const recs=R();delete recs[k];store(K_REC,recs);unupload(k);c.remove();box.remove();toast("已删除");calendar(parseKey(k))};
   };
 }
 function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div class="sheet">${html}</div>`;
@@ -338,7 +349,7 @@ function restore(){
     <button class="btn" id="ok">恢复</button><button class="btn ghost" id="cl">取消</button>`);
   m.querySelector("#cl").onclick=()=>m.remove();
   m.querySelector("#ok").onclick=()=>{try{const d=JSON.parse(m.querySelector("#rs").value.trim());if(!d||typeof d.records!=="object")throw 0;
-      const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]=r;n++}}
+      const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]={...r,date:k};upload(recs[k]);n++}}
       store(K_REC,recs);
       const c=custom();for(const g of ["activity","exercise","food","meds"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
       m.remove();toast(`已恢复 ${n} 天`);home();

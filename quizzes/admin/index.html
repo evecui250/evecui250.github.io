@@ -79,6 +79,13 @@
       <button class="btn sm" id="mcReload" style="margin-top:10px">刷新</button>
     </div>
     <div class="card">
+      <h3 style="margin:0 0 6px;font-size:16px">伴侣日记 · 每天的记录</h3>
+      <p class="muted" style="margin-top:0;font-size:13px">同一部手机算作同一个人。同一天改过的话显示最新的一版。点用户展开。</p>
+      <div id="blSum" class="muted">加载中…</div>
+      <div id="blList" style="margin-top:6px"></div>
+      <button class="btn sm" id="blReload" style="margin-top:10px">刷新</button>
+    </div>
+    <div class="card">
       <h3 style="margin:0 0 10px;font-size:16px">结果页预览</h3>
       <p class="muted" style="margin-top:0">逐个查看每个测试的各种结果页，检查文字和插画。不会保存任何记录。需要先在这个浏览器登录发码助手。</p>
       <a class="btn" style="display:block;text-align:center;text-decoration:none" href="../stage/?preview=1" target="_blank">打开 16型人格 结果预览</a>
@@ -286,9 +293,32 @@ async function loadMem(){
   $("mcTbl").innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:#888"><th>用户</th><th>次数</th><th>平均</th><th>最低</th><th>最近</th><th>用时</th><th>最近一次</th></tr>${users.map((u,i)=>`<tr style="border-top:1px solid #eee"><td>#${users.length-i}${u.edu?" <span style='color:#999'>≤12年</span>":""}</td><td>${u.n}</td><td><b>${u.avg}</b> <span style="color:#999">${band(u.avg)}</span></td><td>${u.min}</td><td>${u.lastScore}</td><td>${Math.round(u.secs/60)}分</td><td>${fmt(u.last)}</td></tr>`).join("")}</table>`;
 }
 $("mcReload").onclick=loadMem;
+// 伴侣日记：选项的键 → 中文和颜色（和 /banlv/ 里保持一致）
+const BL_MOOD={happy:["开心","#4f8f7c"],calm:["平静","#8db7a6"],so:["一般","#d9b866"],low:["低落","#8c9cc0"],irritable:["烦躁","#d98b5f"],anxious:["焦虑","#b5683d"]};
+const BL_MIND={sharp:["很清楚","#4f8f7c"],normal:["正常","#8db7a6"],bitslow:["有点慢","#d9b866"],slow:["很慢","#d98b5f"],confused:["糊涂","#b5683d"]};
+const BL_SLEEP={good:"好",so:"一般",bad:"不好"}, BL_EX={"lt30":"半小时内","30-60":"半小时到1小时","gt60":"1小时以上"};
+async function loadBanlv(){
+  let rows; try{ rows=await rpc("admin_banlv",{}); }catch(e){ $("blSum").textContent="读取失败："+e.message; return; }
+  if(!rows.length){ $("blSum").textContent="还没有人记录过。"; $("blList").innerHTML=""; return; }
+  const by={}; rows.forEach(r=>{(by[r.device_id]=by[r.device_id]||[]).push(r)});
+  const users=Object.entries(by).map(([id,rs])=>({id,rs:rs.sort((a,b)=>a.local_date<b.local_date?1:-1),last:rs.reduce((m,r)=>r.updated_at>m?r.updated_at:m,"")})).sort((a,b)=>a.last<b.last?1:-1);
+  $("blSum").innerHTML=`共 <b>${users.length}</b> 人，记了 <b>${rows.length}</b> 天`;
+  const pill=(m)=>m?`<span style="display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:12px;background:${m[1]}">${m[0]}</span>`:"";
+  const list=(t,a)=>a&&a.length?`<div><span style="color:#999">${t}</span> ${a.map(esc).join("、")}</div>`:"";
+  $("blList").innerHTML=users.map((u,i)=>`<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-size:14px">
+    <b>用户 #${users.length-i}</b> <span class="muted">${u.rs.length} 天 · 最近 ${fmt(u.last)}</span>
+    <span style="display:inline-flex;gap:2px;margin-left:6px;vertical-align:middle">${u.rs.slice(0,14).reverse().map(r=>{const m=BL_MIND[r.data.mind];return `<i style="width:9px;height:9px;border-radius:2px;background:${m?m[1]:"#ddd"}" title="${r.local_date}"></i>`}).join("")}</span></summary>
+    ${u.rs.map(r=>{const d=r.data||{};return `<div style="font-size:13.5px;padding:8px 0 8px 10px;border-top:1px dashed var(--line);line-height:1.7">
+      <div><b>${esc(r.local_date)}</b>　思维 ${pill(BL_MIND[d.mind])}　心情 ${pill(BL_MOOD[d.mood])}${d.sleep?`　<span style="color:#999">睡眠</span> ${BL_SLEEP[d.sleep]||""}`:""}${d.weather?`　<span style="color:#999">天气</span> ${esc(d.weather)} ${esc(d.temp||"")}`:""}</div>
+      ${list("活动",d.activity)}${list("运动",d.exercise)}${d.exMin?`<div><span style="color:#999">运动时长</span> ${BL_EX[d.exMin]||""}</div>`:""}${list("饮食",d.food)}${list("药",d.meds)}
+      ${d.note?`<div><span style="color:#999">备注</span> ${esc(d.note).replace(/\n/g,"<br>")}</div>`:""}
+      <div class="muted" style="font-size:12px">保存于 ${fmt(r.updated_at)}</div></div>`}).join("")}
+  </details>`).join("");
+}
+$("blReload").onclick=loadBanlv;
 async function tryLogin(pw,silent){
   PW=pw;
-  try{ await load(); loadShared(); loadMem(); loadStage(); try{localStorage.setItem(PW_KEY,pw);}catch(e){} $("login").classList.add("hidden"); $("main").classList.remove("hidden"); }
+  try{ await load(); loadShared(); loadMem(); loadStage(); loadBanlv(); try{localStorage.setItem(PW_KEY,pw);}catch(e){} $("login").classList.add("hidden"); $("main").classList.remove("hidden"); }
   catch(e){ PW=""; if(!silent) $("loginMsg").textContent = e.message==="unauthorized"?"密码不对":"连接失败，请稍后再试"; }
 }
 $("loginBtn").onclick=()=>tryLogin($("pw").value.trim());
