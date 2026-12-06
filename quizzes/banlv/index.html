@@ -215,7 +215,7 @@ async function drain(){ qBusy=true; while(QUEUE.length){ const r=QUEUE.shift(); 
 async function pullFrom(code){
   const rows=await rpc("banlv_load",{p_device:code}); if(!Array.isArray(rows)) return null;
   const recs=R(), sy=load(K_SYNC,{}), c=custom(); let n=0;
-  const known=g=>g==="food"?PRESET.foodGood.concat(PRESET.foodDaily,c.food):PRESET[g].concat(c[g]);
+  const known=g=>g==="food"?PRESET.foodGood.concat(c.food):PRESET[g].concat(c[g]);
   for(const row of rows){const k=String(row.local_date).slice(0,10), r={...row.data,date:k};
     if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]=r;n++}
     sy[k]=r.updated||0;
@@ -235,9 +235,8 @@ async function syncOnOpen(){
 const PRESET={
   activity:["打牌","背诗","做题","背单词","旅游","开车","做饭"],
   exercise:["散步","跑步","太极拳","八段锦","游泳","乒乓球","羽毛球","广场舞","骑车","爬山","做操","瑜伽"],
-  // 前一组是常说的"护脑"食物（地中海 / MIND 饮食里常见的），后一组是日常饭菜；页面上不写组名，只用间隔分开
+  // 只放常说的"护脑"食物（地中海 / MIND 饮食里常见的）；其它吃的用户可以自己加
   foodGood:["三文鱼","深海鱼","沙拉","绿叶菜","西兰花","蓝莓","坚果","核桃","橄榄油","牛油果","全麦 / 粗粮","豆类","豆腐","鸡蛋","绿茶"],
-  foodDaily:["米饭","面条","馒头 / 包子","饺子","粥","鸡肉","猪肉","牛肉","羊肉","鱼虾","青菜","水果","牛奶 / 酸奶","甜点","油炸食品","咸菜 / 腌制品","喝酒"],
   meds:["银杏叶","姜黄素","鱼油","维生素 B","维生素 D","维生素 E","卵磷脂","辅酶 Q10","益生菌","降压药","降糖药","安眠药"]
 };
 const MOOD=[{k:"happy",t:"开心",c:"#7fae8f"},{k:"calm",t:"平静",c:"#a7c7b8"},{k:"so",t:"一般",c:"#e2c785"},
@@ -298,8 +297,7 @@ function form(day){
       ${seg("exMin",EXMIN)}</div>
 
     <div class="sec" id="g-food"><div class="lab">饮食${manage("food")}</div>
-      <div class="chips">${chips("food",PRESET.foodGood)}</div><div class="gap"></div>
-      <div class="chips">${chips("food",PRESET.foodDaily)}${chips("food",C.food,1)}${addBtn("food")}</div>${addRow("food")}</div>
+      <div class="chips">${chips("food",PRESET.foodGood)}${chips("food",F.food.filter(x=>!PRESET.foodGood.includes(x)&&!C.food.includes(x)))}${chips("food",C.food,1)}${addBtn("food")}</div>${addRow("food")}</div>
 
     <div class="sec" id="g-meds"><div class="lab">药与保健品${manage("meds")}</div>
       <div class="chips">${chips("meds",PRESET.meds)}${chips("meds",C.meds,1)}${addBtn("meds")}</div>${addRow("meds")}</div>
@@ -336,7 +334,7 @@ function form(day){
   };
   ["activity","exercise","food","meds"].forEach(g=>{const row=q("#add-"+g),inp=row.querySelector("input");
     const doAdd=()=>{const v=inp.value.trim().replace(/\s+/g," ");if(!v)return;const c=custom();
-      const all=g==="food"?PRESET.foodGood.concat(PRESET.foodDaily,c.food):PRESET[g].concat(c[g]);
+      const all=g==="food"?PRESET.foodGood.concat(c.food):PRESET[g].concat(c[g]);
       if(!all.includes(v)){c[g].push(v);store(K_OPT,c)}
       if(!F[g].includes(v))F[g].push(v);
       F.note=q("#note").value; DRAFT=F; const y=scrollY; form(day); scrollTo(0,y); };
@@ -602,7 +600,7 @@ const SAMPLE_AI={days:112,result:{
     suggestions:["可以试着隔一天约一次牌局或别的动脑活动。","天冷的时候多安排室内活动，晚上早点休息。"],noClearPattern:false},
   year:{summary:"从记录看，春夏几个月状态比较稳定，入冬以后偏慢的日子多了一些，可能和天冷、出门少有关。"}}};
 function seedPreview(){
-  const recs={}, n=new Date(), ex=["散步","太极拳","八段锦"], foods=[["三文鱼","青菜","米饭"],["鸡蛋","粥","水果"],["猪肉","面条"],["豆腐","绿叶菜","米饭"]];
+  const recs={}, n=new Date(), ex=["散步","太极拳","八段锦"], foods=[["三文鱼","绿叶菜"],["鸡蛋","蓝莓"],["坚果","绿茶"],["豆腐","西兰花"]];
   for(let i=300;i>=1;i--){ if(i>18&&i%3!==0) continue;const d=new Date(n);d.setDate(d.getDate()-i);const k=dkey(d),card=i%2===0,good=i%3!==0;
     recs[k]={date:k,weather:["晴","多云","阴","小雨"][i%4],temp:`${2+i%5}~${9+i%4}°C`,activity:card?["打牌"]:i%5===0?["背诗"]:[],exercise:i%3?[ex[i%3]]:[],exMin:i%3?"30-60":null,
       food:foods[i%4],meds:["银杏叶"].concat(i%2?["姜黄素"]:[]),sleep:good?"good":i%2?"so":"bad",mood:good?(card?"happy":"calm"):"so",
