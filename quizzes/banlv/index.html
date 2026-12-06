@@ -130,6 +130,11 @@
   .ai-sug{margin:18px 0 0;padding:0;list-style:none}
   .ai-sug li{position:relative;padding:0 0 10px 18px;font-size:15.5px}
   .ai-sug li::before{content:"";position:absolute;left:2px;top:10px;width:6px;height:6px;border-radius:50%;background:var(--sage)}
+  .ai-sec{padding:4px 0 18px}
+  .ai-sec+.ai-sec{border-top:1px solid var(--hair);padding-top:20px}
+  .ai-h{display:flex;align-items:center;gap:10px;font-size:13px;letter-spacing:4px;color:var(--soft);margin-bottom:8px}
+  .ai-h span{letter-spacing:1px;font-size:12.5px;background:var(--sage-l);color:var(--sage-d);border-radius:999px;padding:1px 10px}
+  .ai-sec .ai-sum{font-size:18px;margin:0 0 12px}
   .ai-time{font-size:12.5px;color:var(--faint);text-align:center;margin:16px 0 6px}
   .loading{display:flex;justify-content:center;gap:7px;padding:40px 0}
   .loading i{width:9px;height:9px;border-radius:50%;background:var(--sage);animation:blink 1.2s infinite}
@@ -475,18 +480,24 @@ function drawTrend(box){
   ch.addEventListener("touchmove",move,{passive:true}); ch.addEventListener("touchend",()=>setTimeout(leave,1200));
 }
 
+// 三块：本周（总结和比较，可能带"苗头"）、近三个月（规律）、一年（趋势，记录够 4 个月才有）。
+// 旧版结果只有一块（summary / patterns），当作"近三个月"显示。
+const WK_CMP={better:"比之前好",worse:"比之前差",same:"和之前差不多",first:"第一周"};
 function aiView(a){
-  const r=a.result||{}, d=new Date(a.created_at);
-  return `<div class="ai-sum">${esc(r.summary||"")}</div>
-    ${(r.patterns||[]).map(p=>`<div class="ai-card"><b>${esc(p.title)}</b><p>${esc(p.detail)}</p></div>`).join("")}
-    ${(r.suggestions||[]).length?`<ul class="ai-sug">${r.suggestions.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`:""}
+  const r=a.result||{}, d=new Date(a.created_at), L=r.long||r, W=r.week, Y=r.year;
+  const cards=ps=>(ps||[]).map(p=>`<div class="ai-card"><b>${esc(p.title)}</b><p>${esc(p.detail)}</p></div>`).join("");
+  const head=(t,tag)=>`<div class="ai-h">${t}${tag?`<span>${tag}</span>`:""}</div>`;
+  return `${W?`<div class="ai-sec">${head("本周",WK_CMP[W.compare]||"")}<div class="ai-sum">${esc(W.summary)}</div>${cards(W.patterns)}</div>`:""}
+    <div class="ai-sec">${head("近三个月")}<div class="ai-sum">${esc(L.summary||"")}</div>${cards(L.patterns)}
+    ${(L.suggestions||[]).length?`<ul class="ai-sug">${L.suggestions.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`:""}</div>
+    ${Y?`<div class="ai-sec">${head("一年")}<div class="ai-sum">${esc(Y.summary)}</div></div>`:""}
     <div class="ai-time">${d.getMonth()+1}月${d.getDate()}日 · ${a.days} 天的记录</div>`;
 }
 async function runAI(){
   const pane=document.getElementById("ai")||document.getElementById("pane");
   pane.innerHTML=`<div class="loading"><i></i><i></i><i></i></div>`;
   if(PREVIEW){ await new Promise(r=>setTimeout(r,1200)); store(K_AI,{...SAMPLE_AI,created_at:new Date().toISOString()}); return drawAI(); }
-  const records=Object.values(R()).sort((a,b)=>a.date<b.date?-1:1).slice(-120);
+  const records=Object.values(R()).sort((a,b)=>a.date<b.date?-1:1).slice(-400); // 服务器最多看一年
   try{
     const res=await fetch(SB+"/functions/v1/banlv-analyze",{method:"POST",headers:{"Content-Type":"application/json","apikey":SBKEY},body:JSON.stringify({device:deviceId(),records})});
     const j=await res.json();
@@ -574,11 +585,15 @@ function exportForAnalysis(){ return Object.values(R()).sort((a,b)=>a.date<b.dat
 window.exportForAnalysis=exportForAnalysis;
 
 /* ============ 预览用的示例数据 ============ */
-const SAMPLE_AI={days:18,result:{
-  summary:"这 18 天里，TA 大多数时候思维正常，有 6 天偏慢。偏慢的日子，前一天多半没怎么活动，或者前一晚没睡好。",
-  patterns:[{title:"打牌后的第二天更清楚",detail:"前一天打过牌的 9 天里，第二天思维平均更好一些；没打牌的日子偏慢的多。"},
-            {title:"睡得好的日子更清楚",detail:"睡得好的 12 天，比睡得一般或不好的 6 天，思维明显更好。"}],
-  suggestions:["可以试着隔一天约一次牌局或别的动脑活动。","晚上早一点休息，第二天再记一下状态，看看是否一样。"],noClearPattern:false}};
+const SAMPLE_AI={days:112,result:{
+  week:{compare:"better",summary:"这周整体比之前一个月好一些，有 4 天思维很清楚。周四有点慢，那天前一晚没睡好，前一天也没怎么活动。",
+    patterns:[{title:"下雨天偏慢",detail:"这周两个下雨天思维都偏慢，不过只有几天，还要多记几天看看。"}]},
+  long:{summary:"近三个月里，TA 大多数时候思维正常。偏慢的日子，前一天多半没怎么活动，或者前一晚没睡好。",
+    patterns:[{title:"打牌后的第二天更清楚",detail:"前一天打过牌的 31 天里，第二天思维平均更好一些。"},
+              {title:"睡得好的日子更清楚",detail:"睡得好的 58 天，比睡得一般或不好的 26 天，思维明显更好。"},
+              {title:"冷天稍差",detail:"5°C 以下的 19 天，思维平均比温和的日子低一些。"}],
+    suggestions:["可以试着隔一天约一次牌局或别的动脑活动。","天冷的时候多安排室内活动，晚上早点休息。"],noClearPattern:false},
+  year:{summary:"从记录看，春夏几个月状态比较稳定，入冬以后偏慢的日子多了一些，可能和天冷、出门少有关。"}}};
 function seedPreview(){
   const recs={}, n=new Date(), ex=["散步","太极拳","八段锦"], foods=[["三文鱼","青菜","米饭"],["鸡蛋","粥","水果"],["猪肉","面条"],["豆腐","绿叶菜","米饭"]];
   for(let i=300;i>=1;i--){ if(i>18&&i%3!==0) continue;const d=new Date(n);d.setDate(d.getDate()-i);const k=dkey(d),card=i%2===0,good=i%3!==0;

@@ -309,11 +309,14 @@ async function loadBanlv(){
   const users=Object.entries(by).map(([id,rs])=>({id,rs:rs.sort((a,b)=>a.local_date<b.local_date?1:-1),last:rs.reduce((m,r)=>r.updated_at>m?r.updated_at:m,"")})).sort((a,b)=>a.last<b.last?1:-1);
   users.forEach(u=>u.rs=u.rs.filter(r=>!r._aiOnly));
   $("blSum").innerHTML=`共 <b>${users.length}</b> 人，记了 <b>${rows.filter(r=>!r._aiOnly).length}</b> 天 · 规律分析 <b>${ais.length}</b> 次`;
+  // 新版结果分 本周 / 近三个月 / 一年；旧版只有一块，当作"近三个月"
+  const WKC={better:"比之前好",worse:"比之前差",same:"差不多",first:"第一周"};
+  const aiPart=(t,x)=>x?`<div style="margin-top:4px"><b>${t}</b>　${esc(x.summary||"")}</div>
+      ${(x.patterns||[]).map(p=>`<div>· <b>${esc(p.title)}</b>：${esc(p.detail)}</div>`).join("")}
+      ${(x.suggestions||[]).map(y=>`<div style="color:#5d8a6a">建议：${esc(y)}</div>`).join("")}`:"";
   const aiHtml=a=>{const r=a.result||{};return `<div style="font-size:13.5px;margin:8px 0 4px 10px;padding:10px 12px;border-radius:12px;background:#eef4f1;line-height:1.7">
       <div><b>规律分析</b> <span class="muted">${fmt(a.created_at)} · ${a.days} 天 · ${esc(a.model||"")}</span></div>
-      <div>${esc(r.summary||"")}</div>
-      ${(r.patterns||[]).map(p=>`<div>· <b>${esc(p.title)}</b>：${esc(p.detail)}</div>`).join("")}
-      ${(r.suggestions||[]).map(x=>`<div style="color:#5d8a6a">建议：${esc(x)}</div>`).join("")}</div>`};
+      ${aiPart("本周"+(r.week&&WKC[r.week.compare]?`（${WKC[r.week.compare]}）`:""),r.week)}${aiPart("近三个月",r.long||r)}${aiPart("一年",r.year)}</div>`};
   const pill=(m)=>m?`<span style="display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:12px;background:${m[1]}">${m[0]}</span>`:"";
   const list=(t,a)=>a&&a.length?`<div><span style="color:#999">${t}</span> ${a.map(esc).join("、")}</div>`:"";
   $("blList").innerHTML=users.map((u,i)=>`<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-size:14px">
