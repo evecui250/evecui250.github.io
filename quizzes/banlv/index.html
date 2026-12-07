@@ -77,7 +77,7 @@
   /* 心情 / 思维：一排色点 */
   .dots{display:flex;justify-content:space-between;gap:4px}
   .dots button{border:none;background:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;padding:2px 0;font-size:13.5px;color:var(--soft)}
-  .dots i{width:34px;height:34px;border-radius:50%;opacity:.28;transition:all .18s}
+  .dots i{width:34px;height:34px;border-radius:50%;opacity:.55;transition:all .18s}
   .dots button.sel i{opacity:1;transform:scale(1.12);box-shadow:0 0 0 3px var(--sheet),0 0 0 4.5px currentColor}
   .dots button span{color:var(--soft)}
   .dots button.sel span{color:var(--ink);font-weight:600}
@@ -87,6 +87,9 @@
   .savebar{position:fixed;left:0;right:0;bottom:0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--paper) 55%,rgba(247,240,245,0));z-index:5}
   .savebar .primary{max-width:480px;margin:0 auto}
   .shake{animation:shake .4s}
+  .need .lab{color:var(--clay)}
+  .need .lab::after{content:"请选一个";letter-spacing:1px;font-size:12.5px;color:#fff;background:var(--clay);border-radius:999px;padding:1px 10px;margin-left:auto}
+  .need .dots i{opacity:.8}
   @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
   /* 日历 / 规律 */
@@ -343,13 +346,18 @@ function form(day){
   // 单选（再点一次取消）
   $app.querySelectorAll("[data-s]").forEach(box=>box.querySelectorAll("button").forEach(o=>o.onclick=()=>{
     const id=box.dataset.s;F[id]=F[id]===o.dataset.k?null:o.dataset.k;
+    if(F[id]) box.closest(".sec").classList.remove("need");
     box.querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x.dataset.k===F[id]))}));
 
   q("#save").onclick=()=>{
     F.note=q("#note").value.trim();
-    // 心情和思维是分析的依据，必须选；没选就轻轻晃一下那一栏，不弹文字
-    const miss=!F.mood?"#s-mood":!F.mind?"#s-mind":null;
-    if(miss){const el=q(miss);el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake");return}
+    // 心情和思维是分析的依据，必须选。之前只轻轻晃一下，用户以为"保存没反应"：
+    // 现在没选的那一栏标题变色并标"请选一个"，同时弹出提示、滚到那里晃一下
+    const need=[["#s-mood",!F.mood],["#s-mind",!F.mind]];
+    need.forEach(([id,on])=>q(id).classList.toggle("need",on));
+    const miss=need.find(([,on])=>on);
+    if(miss){const el=q(miss[0]);toast(!F.mood&&!F.mind?"请选一下心情和思维":!F.mood?"请选一下心情":"请选一下思维");
+      el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake");return}
     const recs=R(); F.updated=Date.now(); recs[day]=F; store(K_REC,recs); upload(F);
     toast("收好了"); TAB="cal"; calendar(parseKey(day));
   };
