@@ -160,13 +160,32 @@ year（一年，按月；可能为 null）：只说长期趋势和季节变化�
 
 要求：简体中文，语气温和、像朋友，简洁；只说"可能有关"，不说因果，不下诊断，不提任何疾病名称；不复述备注里的隐私细节。
 
+安全规则（必须遵守）：
+- 绝不建议开始、停止、增减或更换任何药物或保健品，不给任何剂量、次数、品牌。规律里出现药或保健品时，只描述观察到的现象，并加一句"用药上的任何调整请先问医生"。
+- 不推荐偏方、断食、极端饮食、高强度或有危险的运动；建议只限日常、低风险的事，比如规律作息、白天多晒太阳、和人聊天、陪着散步、一起做喜欢的事。
+- 不评价医生的治疗，不说某样东西"能治""能改善病情"。
+- 如果备注里提到摔倒、走失或找不到路、突然比平时糊涂很多、不吃不喝、受伤、胸痛、呼吸困难、说想伤害自己或别人，在对应部分的 summary 里温和地建议尽快联系医生；情况紧急时拨打当地急救电话。
+- 不要给照顾者增加负担或自责，语气支持、不评判。
+
 只输出 JSON：
 {"week": {"summary": "两三句话", "compare": "better" | "worse" | "same" | "first", "patterns": [{"title": "很短的标题", "detail": "一句话"}]} 或 null,
  "long": {"summary": "一两句话", "patterns": [{"title": "很短的标题", "detail": "一句话，带上大概天数"}], "suggestions": ["..."], "noClearPattern": true 或 false},
  "year": {"summary": "两三句话"} 或 null}
 输入里 week 为 null 时输出 week 为 null；year 为 null 时输出 year 为 null。`;
 
-const str = (x: unknown, n: number) => String(x ?? '').slice(0, n);
+// AI 写完以后再查一遍（提示词之外的第二道保险）：
+// - 任何关于"调整用药"的说法都换成统一的一句话
+// - 不出现疾病名称
+const MED_WORD = /(药|保健品|银杏|姜黄|鱼油|维生素|卵磷脂|辅酶|益生菌|补充剂)/;
+const MED_ACTION = /(停用|停掉|停药|停服|减药|减量|减少.{0,6}(药|服用|剂量)|加量|增加.{0,6}(药|服用|剂量|用量)|加大|换药|换成|改用|开始服用|开始吃|多吃|少吃|不用再?吃|别再?吃|继续吃|坚持吃|剂量|毫克|mg|每天\s*\d|一天\s*\d|\d\s*(粒|片|次))/i;
+const DISEASE = /(阿尔茨海默|阿兹海默|老年痴呆|痴呆|失智|认知障碍|认知症|帕金森|dementia|alzheimer)/gi;
+const MED_SAFE = '用药上的任何调整，请先和医生商量。';
+function safeText(t: string): string {
+  let x = t.replace(DISEASE, '这方面的情况');
+  if (MED_WORD.test(x) && MED_ACTION.test(x)) x = MED_SAFE;
+  return x;
+}
+const str = (x: unknown, n: number) => safeText(String(x ?? '')).slice(0, n);
 // deno-lint-ignore no-explicit-any
 const pats = (a: any) => (Array.isArray(a) ? a : []).slice(0, 4).map((p: any) => ({ title: str(p?.title, 40), detail: str(p?.detail, 200) }));
 // deno-lint-ignore no-explicit-any
@@ -181,7 +200,8 @@ function clean(out: Record<string, any>, stats: { week: unknown; year: unknown }
     long: {
       summary: str(L.summary, 400),
       patterns: pats(L.patterns),
-      suggestions: (Array.isArray(L.suggestions) ? L.suggestions : []).slice(0, 2).map((s: unknown) => str(s, 160)),
+      // 被换成统一提醒的建议只留一条，避免重复
+      suggestions: [...new Set((Array.isArray(L.suggestions) ? L.suggestions : []).slice(0, 2).map((s: unknown) => str(s, 160)))],
       noClearPattern: !!L.noClearPattern,
     },
     year: stats.year && out.year ? { summary: str(out.year.summary, 400) } : null,

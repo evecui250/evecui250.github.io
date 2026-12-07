@@ -138,6 +138,7 @@
   .ai-h{display:flex;align-items:center;gap:10px;font-size:13px;letter-spacing:4px;color:var(--soft);margin-bottom:8px}
   .ai-h span{letter-spacing:1px;font-size:12.5px;background:var(--sage-l);color:var(--sage-d);border-radius:999px;padding:1px 10px}
   .ai-sec .ai-sum{font-size:18px;margin:0 0 12px}
+  .disc{font-size:12px;line-height:1.7;color:var(--faint);margin:18px 2px 0;text-align:justify}
   .ai-time{font-size:12.5px;color:var(--faint);text-align:center;margin:16px 0 6px}
   .loading{display:flex;justify-content:center;gap:7px;padding:40px 0}
   .loading i{width:9px;height:9px;border-radius:50%;background:var(--sage);animation:blink 1.2s infinite}
@@ -410,7 +411,7 @@ function drawMonth(){
   pane.innerHTML=`<div class="mhead"><button id="pm">‹</button><b>${m.getFullYear()}年${m.getMonth()+1}月</b><button id="nm">›</button></div>
     <div class="cal">${cells}</div>
     <div class="legend">${MIND.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}</div>`;
-  const ft=document.createElement("div");ft.className="foot";ft.innerHTML=`<button id="exp">备份</button>·<button id="imp">恢复</button>·<button id="wipe">删除所有记录</button>`;
+  const ft=document.createElement("div");ft.className="foot";ft.innerHTML=`<button id="exp">备份</button>·<button id="imp">恢复</button>·<button id="wipe">删除所有记录</button><div style="margin-top:8px">仅供记录和参考，不构成医疗建议，本网站不承担任何责任</div>`;
   const old=document.querySelector(".wrap > .foot"); if(old) old.remove(); $app.appendChild(ft);
   ft.querySelector("#exp").onclick=backup; ft.querySelector("#imp").onclick=restore; ft.querySelector("#wipe").onclick=wipeAll;
   pane.querySelector("#pm").onclick=()=>{MONTH=new Date(m.getFullYear(),m.getMonth()-1,1);drawMonth()};
@@ -420,10 +421,12 @@ function drawMonth(){
 
 /* ============ 规律（AI） ============ */
 const NEED=7;
+// 免责声明：规律页每次都显示；日历页底部放一句短的
+const DISCLAIMER="规律分析由 AI 根据你的记录自动生成，仅供参考，不是医疗建议，也不能代替医生的诊断和治疗。请不要根据分析结果自行调整用药。本网站及作者不对任何人依据本页面内容做出的决定或由此产生的后果承担责任。如有不适或明显变化，请及时就医；紧急情况请拨打当地急救电话。";
 let RANGE=7;
 function drawAI(){
   const pane=document.getElementById("pane"), n=Object.values(R()).filter(r=>r.mind).length, last=load(K_AI,null);
-  pane.innerHTML=`<div id="trend"></div><div class="divider"></div><div id="ai"></div>`;
+  pane.innerHTML=`<div id="trend"></div><div class="divider"></div><div id="ai"></div><p class="disc">${DISCLAIMER}</p>`;
   drawTrend(document.getElementById("trend"));
   drawAIText(document.getElementById("ai"),n,last);
 }
