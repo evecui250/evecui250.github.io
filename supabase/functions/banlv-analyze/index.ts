@@ -3,8 +3,10 @@
 // 手机把自己的记录发过来（记录本来就在手机上，有些可能还没上传过），这里分三块：
 // - 本周：以总结和比较为主（和之前一个月比，点出特别好 / 特别差的日子和前一天发生了什么）。
 //   这周内部也算一份对比；如果已经有很明显的苗头（尤其是刚开始只有 7 天记录时），可以提，但要说明天数少。
-// - 近三个月：找规律。前一天做了某件事（活动、运动、饮食、药）→ 第二天思维 / 心情平均分和其它日子比；
-//   当天的睡眠、天气、温度也比一下。数数交给代码，AI 只负责把统计表读成人话，避免它自己"数错"或说得太肯定。
+// - 近三个月：找规律。两种都比：
+//   当天：同一天做的事、吃的东西和药，以及睡眠、天气、温度 ↔ 当天的思维 / 心情（记录是当天晚上写的，
+//         当天的影响最直接；但也可能是状态好才做了这些事，所以只能说"一起出现"）；
+//   前一天：前一天做的事、吃的东西和药 → 第二天的思维 / 心情。数数交给代码，AI 只负责把统计表读成人话，避免它自己"数错"或说得太肯定。
 // - 一年：至少有 4 个月的记录才做，只看按月的起伏和季节。
 // 结果存进 banlv_analyses（发码助手里能看），再返回给手机。
 //
@@ -88,12 +90,12 @@ function compare(rows: { r: Rec; fs: string[] }[], when: string): Finding[] {
   }
   return out.sort((a, b) => Math.abs(b.mindDiff) - Math.abs(a.mindDiff));
 }
-// 某段日子的对比：前一天的因素 + 当天的睡眠 / 天气 / 温度
+// 某段日子的对比：当天做的事 / 吃的 / 药 + 当天的睡眠、天气、温度；以及前一天做的事 / 吃的 / 药
 function findingsFor(days: Rec[], by: Record<string, Rec>): Finding[] {
   const pairs = days.map((r) => ({ r, p: by[prevKey(r.date)] })).filter((x) => x.p);
   return [
+    ...compare(days.map((r) => ({ r, fs: [...prevFactors(r), ...sameDayFactors(r)] })), '当天'),
     ...compare(pairs.map(({ r, p }) => ({ r, fs: prevFactors(p!) })), '前一天'),
-    ...compare(days.map((r) => ({ r, fs: sameDayFactors(r) })), '当天'),
   ].sort((a, b) => Math.abs(b.mindDiff) - Math.abs(a.mindDiff));
 }
 const summaryOf = (days: Rec[]) => ({
@@ -132,7 +134,7 @@ function computeStats(recs: Rec[]) {
   const long = {
     ...summaryOf(q), from: q[0]?.date, to: q[q.length - 1]?.date,
     mindCounts: Object.fromEntries(Object.keys(MIND).map((k) => [MIND_ZH[k], q.filter((r) => r.mind === k).length])),
-    findings: findingsFor(q, by).slice(0, 18),
+    findings: findingsFor(q, by).slice(0, 24),
     recentNotes: q.slice(-14).filter((r) => r.note).map((r) => ({ date: r.date, mind: MIND_ZH[r.mind!], note: r.note!.slice(0, 200) })),
   };
 
@@ -149,7 +151,8 @@ function computeStats(recs: Rec[]) {
 
 const SYSTEM = `你在帮一位照顾家人的用户看日记。日记每天记录 TA 的活动、运动、饮食、药和保健品、睡眠、天气和温度，以及当天的心情和"思维状态"（思维 1=糊涂 2=很慢 3=有点慢 4=正常 5=很清楚；心情 1=焦虑 … 5=开心）。
 你拿到的是程序已经算好的统计，分三块。不要自己重新数数，只根据这些数字和备注说话。
-findings 里 mindDiff 是"有这个因素"的日子思维分平均比其它日子高多少（正数=更好），withN / withoutN 是各有几天；when=前一天 表示前一天做了这件事、看第二天，when=当天 表示当天的睡眠、天气或温度。
+findings 里 mindDiff 是"有这个因素"的日子思维分平均比其它日子高多少（正数=更好），withN / withoutN 是各有几天；when=当天 表示同一天做的事、吃的东西、吃的药，以及当天的睡眠、天气、温度（记录是当天晚上写的）；when=前一天 表示前一天做的事、吃的、吃的药，看第二天。
+当天的关系只能说"同一天一起出现"，也可能是状态好的日子才去做了这些事，措辞里要体现这一点；前一天的关系更接近"可能有影响"。同一个因素当天和前一天都明显时，可以一起说。
 
 week（本周，最近 7 天；可能为 null）：以总结和比较为主。说这周整体怎么样，和之前一个月（before）比是好了、差了还是差不多（平均分差 0.3 以内算差不多；before 为 null 就说这是刚开始记录的第一周）；点出特别好或特别差的一两天，以及那天前一天做了什么、备注里提到什么。
 如果 week.findings 里有很明显的差别（|mindDiff| ≥ 1 且两边都至少 2 天），可以作为"这周看到的苗头"写进 week.patterns，并在 detail 里说明只有几天、还要多记几天看看；没有就留空数组。
