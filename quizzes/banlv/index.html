@@ -104,6 +104,8 @@
   .cal .d{border:none;background:none;aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
   .cal .d span{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--soft)}
   .cal .d.has span{color:#fff;font-weight:600}
+  .cal .d span{position:relative}
+  .cal .d span.iss::after{content:"";position:absolute;top:1px;right:1px;width:8px;height:8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--sheet)}
   .cal .d.today span{box-shadow:0 0 0 2px var(--sheet),0 0 0 3.5px var(--ink)}
   .cal .d.future{pointer-events:none}
   .cal .d.future span{color:#e2d6e0}
@@ -219,12 +221,12 @@ async function drain(){ qBusy=true; while(QUEUE.length){ const r=QUEUE.shift(); 
 async function pullFrom(code){
   const rows=await rpc("banlv_load",{p_device:code}); if(!Array.isArray(rows)) return null;
   const recs=R(), sy=load(K_SYNC,{}), c=custom(); let n=0;
-  const known=g=>g==="food"?PRESET.foodGood.concat(c.food):PRESET[g].concat(c[g]);
+  const known=g=>g==="food"?PRESET.foodGood.concat(c.food):PRESET[g].concat(c[g],[NONE]);
   for(const row of rows){const k=String(row.local_date).slice(0,10), r={...row.data,date:k};
     if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]=r;n++}
     sy[k]=r.updated||0;
     // 自定义选项不单独存，从记录里认回来
-    for(const g of ["activity","exercise","food","meds"]) for(const x of r[g]||[]) if(!known(g).includes(x)) c[g].push(x);}
+    for(const g of ["activity","exercise","food","meds","issues"]) for(const x of r[g]||[]) if(!known(g).includes(x)) c[g].push(x);}
   store(K_REC,recs); store(K_SYNC,sy); store(K_OPT,c); return n;
 }
 // 打开页面时：本机没记录但有恢复码（cookie 里还在）→ 自动取回；有没传上去的 → 补传
@@ -241,6 +243,8 @@ const PRESET={
   exercise:["散步","跑步","太极拳","八段锦","游泳","乒乓球","羽毛球","广场舞","骑车","爬山","做操","瑜伽"],
   // 只放常说的"护脑"食物（地中海 / MIND 饮食里常见的）；其它吃的用户可以自己加
   foodGood:["三文鱼","深海鱼","沙拉","绿叶菜","西兰花","蓝莓","坚果","核桃","橄榄油","牛油果","全麦 / 粗粮","豆类","豆腐","鸡蛋","绿茶"],
+  // 今天的小状况：记的是"问题"（结果），分析时和思维、心情一样当作状态来看，不当作原因
+  issues:["说错词 / 想不起词","重复问同一件事","忘了刚做过的事","东西放错地方","烦躁 / 放弃","分不清时间","认错人","出门找不到路"],
   meds:["银杏叶","姜黄素","鱼油","维生素 B","维生素 D","维生素 E","卵磷脂","辅酶 Q10","益生菌","降压药","降糖药","安眠药"]
 };
 const MOOD=[{k:"happy",t:"开心",c:"#7fae8f"},{k:"calm",t:"平静",c:"#a7c7b8"},{k:"so",t:"一般",c:"#e2c785"},
@@ -253,8 +257,10 @@ const EXMIN=[{k:"lt30",t:"半小时内"},{k:"30-60",t:"30-60 分钟"},{k:"gt60",
 const WX=["晴","多云","阴","雾","小雨","大雨","雷雨","雪"];
 function wmo(c){ if(c<=1)return"晴"; if(c<=2)return"多云"; if(c===3)return"阴"; if(c<=48)return"雾";
   if(c>=95)return"雷雨"; if((c>=71&&c<=77)||c===85||c===86)return"雪"; if(c===65||c===82||c===67)return"大雨"; return"小雨"; }
-const custom=()=>({activity:[],exercise:[],food:[],meds:[],...load(K_OPT,{})}); // 补齐后来新加的分组
+const custom=()=>({activity:[],exercise:[],food:[],meds:[],issues:[],...load(K_OPT,{})}); // 补齐后来新加的分组
 const R=()=>load(K_REC,{});
+const NONE="今天没有";
+const issuesOf=r=>(r&&r.issues||[]).filter(x=>x!==NONE);
 const mindOf=r=>r&&MIND.find(x=>x.k===r.mind);
 
 /* ============ 首页 ============ */
@@ -273,7 +279,7 @@ function home(){
 let DRAFT=null;
 function form(day){
   const old=R()[day];
-  const F=old?{activity:[],...JSON.parse(JSON.stringify(old))}:{date:day,activity:[],exercise:[],exMin:null,food:[],meds:[],weather:null,temp:null,sleep:null,mood:null,mind:null,note:""};
+  const F=old?{activity:[],issues:[],...JSON.parse(JSON.stringify(old))}:{date:day,activity:[],issues:[],exercise:[],exMin:null,food:[],meds:[],weather:null,temp:null,sleep:null,mood:null,mind:null,note:""};
   if(DRAFT&&DRAFT.date===day) Object.assign(F,DRAFT); // 添加选项后重画：带回填到一半的内容
   DRAFT=null;
   const C=custom(), q=s=>$app.querySelector(s);
@@ -309,6 +315,8 @@ function form(day){
     <div class="sec"><div class="lab">昨晚睡眠</div>${seg("sleep",SLEEP)}</div>
     <div class="sec" id="s-mood"><div class="lab">心情</div>${dots("mood",MOOD)}</div>
     <div class="sec" id="s-mind"><div class="lab">思维</div>${dots("mind",MIND)}</div>
+    <div class="sec" id="g-issues"><div class="lab">今天的小状况${manage("issues")}</div>
+      <div class="chips"><button class="chip${F.issues.includes(NONE)?" sel":""}" data-g="issues" data-v="${NONE}">${NONE}</button>${chips("issues",PRESET.issues.filter(x=>x!==NONE))}${chips("issues",C.issues,1)}${addBtn("issues")}</div>${addRow("issues")}</div>
     <div class="sec"><div class="lab">随手记</div><textarea class="note" id="note" placeholder="今天……">${esc(F.note)}</textarea></div>
   </div>
   <div class="savebar"><button class="primary" id="save">收好这一页</button></div>`;
@@ -330,15 +338,19 @@ function form(day){
     if(del){e.stopPropagation();const chip=del.parentElement,g=del.dataset.del,v=chip.dataset.v,c=custom();
       c[g]=c[g].filter(x=>x!==v);store(K_OPT,c);F[g]=F[g].filter(x=>x!==v);chip.remove();return}
     const chip=e.target.closest(".chip[data-g]");
-    if(chip){const a=F[chip.dataset.g],v=chip.dataset.v,i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);chip.classList.toggle("sel",i<0);return}
+    if(chip){const g=chip.dataset.g,a=F[g],v=chip.dataset.v,i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);chip.classList.toggle("sel",i<0);
+      // 小状况："今天没有"和其它选项互斥（区分"确实没有"和"忘了记"）
+      if(g==="issues"&&i<0){const drop=v===NONE?a.filter(x=>x!==NONE):a.includes(NONE)?[NONE]:[];
+        drop.forEach(x=>{a.splice(a.indexOf(x),1);const el=$app.querySelector(`.chip[data-g="issues"][data-v="${CSS.escape(x)}"]`);if(el)el.classList.remove("sel")})}
+      return}
     const add=e.target.closest("[data-add]");
     if(add){const row=q("#add-"+add.dataset.add);row.classList.remove("hidden");row.querySelector("input").focus();return}
     const ed=e.target.closest("[data-edit]");
     if(ed){const on=q("#g-"+ed.dataset.edit).classList.toggle("editing");ed.textContent=on?"完成":"编辑";return}
   };
-  ["activity","exercise","food","meds"].forEach(g=>{const row=q("#add-"+g),inp=row.querySelector("input");
+  ["activity","exercise","food","meds","issues"].forEach(g=>{const row=q("#add-"+g),inp=row.querySelector("input");
     const doAdd=()=>{const v=inp.value.trim().replace(/\s+/g," ");if(!v)return;const c=custom();
-      const all=g==="food"?PRESET.foodGood.concat(c.food):PRESET[g].concat(c[g]);
+      const all=g==="food"?PRESET.foodGood.concat(c.food):PRESET[g].concat(c[g],[NONE]);
       if(!all.includes(v)){c[g].push(v);store(K_OPT,c)}
       if(!F[g].includes(v))F[g].push(v);
       F.note=q("#note").value; DRAFT=F; const y=scrollY; form(day); scrollTo(0,y); };
@@ -407,10 +419,10 @@ function drawMonth(){
   const first=m.getDay(), days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
   let cells=[...WS].map(w=>`<div class="wd">${w}</div>`).join("")+"<div></div>".repeat(first);
   for(let i=1;i<=days;i++){const k=dkey(new Date(m.getFullYear(),m.getMonth(),i)),r=recs[k],s=mindOf(r);
-    cells+=`<button class="d${r?" has":""}${k===today?" today":""}${k>today?" future":""}" data-k="${k}"><span style="${r?`background:${s?s.c:"#d4c5d2"}`:""}">${i}</span></button>`}
+    cells+=`<button class="d${r?" has":""}${k===today?" today":""}${k>today?" future":""}" data-k="${k}"><span class="${issuesOf(r).length?"iss":""}" style="${r?`background:${s?s.c:"#d4c5d2"}`:""}">${i}</span></button>`}
   pane.innerHTML=`<div class="mhead"><button id="pm">‹</button><b>${m.getFullYear()}年${m.getMonth()+1}月</b><button id="nm">›</button></div>
     <div class="cal">${cells}</div>
-    <div class="legend">${MIND.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}</div>`;
+    <div class="legend">${MIND.map(x=>`<span><b style="background:${x.c}"></b>${x.t}</span>`).join("")}<span><b style="background:var(--ink);width:7px;height:7px"></b>有小状况</span></div>`;
   const ft=document.createElement("div");ft.className="foot";ft.innerHTML=`<button id="exp">备份</button>·<button id="imp">恢复</button>·<button id="wipe">删除所有记录</button><div style="margin-top:8px">仅供记录和参考，不构成医疗建议，本网站不承担任何责任</div>`;
   const old=document.querySelector(".wrap > .foot"); if(old) old.remove(); $app.appendChild(ft);
   ft.querySelector("#exp").onclick=backup; ft.querySelector("#imp").onclick=restore; ft.querySelector("#wipe").onclick=wipeAll;
@@ -538,6 +550,7 @@ function detail(k){
       ${row("运动",tags(r.exercise)+(ex?`<span style="color:var(--soft);font-size:14px">${ex.t}</span>`:""))}
       ${row("饮食",tags(r.food))}
       ${row("药",tags(r.meds))}
+      ${row("状况",r.issues&&r.issues.includes(NONE)?`<span style="color:var(--soft)">${NONE}</span>`:tags(issuesOf(r)))}
     </dl>
     ${r.note?`<div class="note-view" style="margin:8px 0 4px;padding-top:14px;border-top:1px solid var(--hair)">${esc(r.note).replace(/\n/g,"<br>")}</div>`:""}
     <button class="primary" id="ed">翻开这一页</button>
@@ -570,7 +583,7 @@ function restore(){
     if(raw.startsWith("{")){try{const d=JSON.parse(raw);if(!d||typeof d.records!=="object")throw 0;
       const recs=R();let n=0;for(const [k,r] of Object.entries(d.records)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;if(!recs[k]||(r.updated||0)>(recs[k].updated||0)){recs[k]={...r,date:k};queueUpload([recs[k]]);n++}}
       store(K_REC,recs);
-      const c=custom();for(const g of ["activity","exercise","food","meds"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
+      const c=custom();for(const g of ["activity","exercise","food","meds","issues"])for(const x of (d.custom&&d.custom[g])||[])if(!c[g].includes(x))c[g].push(x);store(K_OPT,c);
       m.remove();toast(`恢复了 ${n} 天`);TAB="cal";calendar();}catch(e){toast("这段文字不完整")} return;}
     const code=raw.toLowerCase().replace(/[^a-z0-9]/g,"");
     if(code.length<8){toast("恢复码不对");return}
@@ -614,7 +627,7 @@ function seedPreview(){
   const recs={}, n=new Date(), ex=["散步","太极拳","八段锦"], foods=[["三文鱼","绿叶菜"],["鸡蛋","蓝莓"],["坚果","绿茶"],["豆腐","西兰花"]];
   for(let i=300;i>=1;i--){ if(i>18&&i%3!==0) continue;const d=new Date(n);d.setDate(d.getDate()-i);const k=dkey(d),card=i%2===0,good=i%3!==0;
     recs[k]={date:k,weather:["晴","多云","阴","小雨"][i%4],temp:`${2+i%5}~${9+i%4}°C`,activity:card?["打牌"]:i%5===0?["背诗"]:[],exercise:i%3?[ex[i%3]]:[],exMin:i%3?"30-60":null,
-      food:foods[i%4],meds:["银杏叶"].concat(i%2?["姜黄素"]:[]),sleep:good?"good":i%2?"so":"bad",mood:good?(card?"happy":"calm"):"so",
+      issues:i%3===0?["说错词 / 想不起词"].concat(i%2?[]:["烦躁 / 放弃"]):i%4===1?["今天没有"]:[],food:foods[i%4],meds:["银杏叶"].concat(i%2?["姜黄素"]:[]),sleep:good?"good":i%2?"so":"bad",mood:good?(card?"happy":"calm"):"so",
       mind:(i%2===1&&good)?"sharp":good?"normal":i%4===0?"slow":"bitslow",note:i===3?"下午找眼镜找了很久，后来在冰箱上面。晚饭后一起散步，心情不错。":"",updated:d.getTime()}}
   // 早一些的日子加一点起伏（冬天偏慢），让"1 年"视图看得出周期
   for(const [k,r] of Object.entries(recs)){const dd=(Date.now()-parseKey(k))/864e5; if(dd>18){const w=Math.sin(dd/365*2*Math.PI*2);

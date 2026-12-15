@@ -42,8 +42,33 @@ const WX_GROUP: Record<string, string> = { '晴': '晴天', '多云': '晴天', 
 
 type Rec = {
   date: string; mind?: string; mood?: string; sleep?: string; exMin?: string; weather?: string; temp?: string;
-  activity?: string[]; exercise?: string[]; food?: string[]; meds?: string[]; note?: string;
+  activity?: string[]; exercise?: string[]; food?: string[]; meds?: string[]; issues?: string[]; note?: string;
 };
+// 今天的小状况（说错词、烦躁放弃……）是结果，不是原因。
+// 只有勾了东西的日子才算"记了"（"今天没有"也算记了）；空着的日子不知道有没有，不计入。
+const NONE = '今天没有';
+const issuesRecorded = (r: Rec) => (r.issues ?? []).length > 0;
+const issuesOf = (r: Rec) => (r.issues ?? []).filter((x) => x !== NONE);
+type IssueFinding = { factor: string; when: string; withN: number; withoutN: number; issueRateWith: number; issueRateWithout: number };
+// 有这个因素的日子里，出现小状况的比例 vs 没有的日子
+function compareIssues(rows: { r: Rec; fs: string[] }[], when: string): IssueFinding[] {
+  const rec = rows.filter(({ r }) => issuesRecorded(r));
+  const all = new Set<string>(); rec.forEach(({ fs }) => fs.forEach((f) => all.add(f)));
+  const rate = (xs: typeof rec) => xs.filter(({ r }) => issuesOf(r).length > 0).length / xs.length;
+  const out: IssueFinding[] = [];
+  for (const f of all) {
+    const w = rec.filter(({ fs }) => fs.includes(f)), wo = rec.filter(({ fs }) => !fs.includes(f));
+    if (w.length < 2 || wo.length < 2) continue;
+    out.push({ factor: f, when, withN: w.length, withoutN: wo.length, issueRateWith: r2(rate(w))!, issueRateWithout: r2(rate(wo))! });
+  }
+  return out.sort((a, b) => Math.abs(b.issueRateWith - b.issueRateWithout) - Math.abs(a.issueRateWith - a.issueRateWithout));
+}
+function issueSummary(days: Rec[]) {
+  const rec = days.filter(issuesRecorded);
+  const counts: Record<string, number> = {};
+  rec.forEach((r) => issuesOf(r).forEach((x) => { counts[x] = (counts[x] ?? 0) + 1; }));
+  return { recordedDays: rec.length, daysWithIssues: rec.filter((r) => issuesOf(r).length > 0).length, counts };
+}
 type Finding = { factor: string; when: string; withN: number; withoutN: number; mindDiff: number; moodDiff: number | null };
 
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
@@ -100,6 +125,7 @@ function findingsFor(days: Rec[], by: Record<string, Rec>): Finding[] {
 }
 const summaryOf = (days: Rec[]) => ({
   days: days.length,
+  issues: issueSummary(days),
   mindAvg: r2(avg(days.map((r) => MIND[r.mind!]))),
   moodAvg: r2(avg(days.filter((r) => MOOD[r.mood ?? ''] != null).map((r) => MOOD[r.mood!]))),
 });
@@ -123,6 +149,7 @@ function computeStats(recs: Rec[]) {
       return {
         date: r.date, mind: MIND_ZH[r.mind!], mood: MOOD_ZH[r.mood ?? ''] ?? null,
         sleep: r.sleep ? SLEEP_ZH[r.sleep] : null, weather: r.weather ?? null, temp: r.temp ?? null,
+        issues: issuesRecorded(r) ? issuesOf(r) : null,
         prevDay: p ? { activity: p.activity ?? [], exercise: p.exercise ?? [], food: p.food ?? [], meds: p.meds ?? [] } : null,
         note: (r.note ?? '').slice(0, 200) || undefined,
       };
@@ -135,6 +162,13 @@ function computeStats(recs: Rec[]) {
     ...summaryOf(q), from: q[0]?.date, to: q[q.length - 1]?.date,
     mindCounts: Object.fromEntries(Object.keys(MIND).map((k) => [MIND_ZH[k], q.filter((r) => r.mind === k).length])),
     findings: findingsFor(q, by).slice(0, 24),
+    issueFindings: (() => {
+      const pairs = q.map((r) => ({ r, p: by[prevKey(r.date)] })).filter((x) => x.p);
+      return [
+        ...compareIssues(q.map((r) => ({ r, fs: [...prevFactors(r), ...sameDayFactors(r)] })), '当天'),
+        ...compareIssues(pairs.map(({ r, p }) => ({ r, fs: prevFactors(p!) })), '前一天'),
+      ].slice(0, 12);
+    })(),
     recentNotes: q.slice(-14).filter((r) => r.note).map((r) => ({ date: r.date, mind: MIND_ZH[r.mind!], note: r.note!.slice(0, 200) })),
   };
 
@@ -152,6 +186,8 @@ function computeStats(recs: Rec[]) {
 const SYSTEM = `你在帮一位照顾家人的用户看日记。日记每天记录 TA 的活动、运动、饮食、药和保健品、睡眠、天气和温度，以及当天的心情和"思维状态"（思维 1=糊涂 2=很慢 3=有点慢 4=正常 5=很清楚；心情 1=焦虑 … 5=开心）。
 你拿到的是程序已经算好的统计，分三块。不要自己重新数数，只根据这些数字和备注说话。
 findings 里 mindDiff 是"有这个因素"的日子思维分平均比其它日子高多少（正数=更好），withN / withoutN 是各有几天；when=当天 表示同一天做的事、吃的东西、吃的药，以及当天的睡眠、天气、温度（记录是当天晚上写的）；when=前一天 表示前一天做的事、吃的、吃的药，看第二天。
+issues 是"今天的小状况"（比如说错词、重复问同一件事、烦躁放弃），recordedDays 是记了小状况的天数（"今天没有"也算记了），daysWithIssues 是出现过小状况的天数，counts 是每一项出现几天。week.days 里每天的 issues 为 null 表示那天没记，不要当成没有。issueFindings 是"有这个因素的日子里出现小状况的比例"（issueRateWith）和"没有这个因素的日子里的比例"（issueRateWithout）。比例差 ≥ 0.3 且两边都至少 3 天才算值得留意。
+小状况要具体说出是哪一类、几天，和之前比是多了还是少了；如果记了小状况的天数很少，就说"小状况记得还不多"。
 当天的关系只能说"同一天一起出现"，也可能是状态好的日子才去做了这些事，措辞里要体现这一点；前一天的关系更接近"可能有影响"。同一个因素当天和前一天都明显时，可以一起说。
 
 week（本周，最近 7 天；可能为 null）：以总结和比较为主。说这周整体怎么样，和之前一个月（before）比是好了、差了还是差不多（平均分差 0.3 以内算差不多；before 为 null 就说这是刚开始记录的第一周）；点出特别好或特别差的一两天，以及那天前一天做了什么、备注里提到什么。

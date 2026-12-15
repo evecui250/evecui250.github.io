@@ -325,7 +325,7 @@ async function loadBanlv(){
     ${(aiBy[u.id]||[]).map(aiHtml).join("")}
     ${u.rs.map(r=>{const d=r.data||{};return `<div style="font-size:13.5px;padding:8px 0 8px 10px;border-top:1px dashed var(--line);line-height:1.7">
       <div><b>${esc(r.local_date)}</b>　思维 ${pill(BL_MIND[d.mind])}　心情 ${pill(BL_MOOD[d.mood])}${d.sleep?`　<span style="color:#999">睡眠</span> ${BL_SLEEP[d.sleep]||""}`:""}${d.weather?`　<span style="color:#999">天气</span> ${esc(d.weather)} ${esc(d.temp||"")}`:""}</div>
-      ${list("活动",d.activity)}${list("运动",d.exercise)}${d.exMin?`<div><span style="color:#999">运动时长</span> ${BL_EX[d.exMin]||""}</div>`:""}${list("饮食",d.food)}${list("药",d.meds)}
+      ${list("活动",d.activity)}${list("运动",d.exercise)}${d.exMin?`<div><span style="color:#999">运动时长</span> ${BL_EX[d.exMin]||""}</div>`:""}${list("饮食",d.food)}${list("药",d.meds)}${list("小状况",d.issues)}
       ${d.note?`<div><span style="color:#999">备注</span> ${esc(d.note).replace(/\n/g,"<br>")}</div>`:""}
       <div class="muted" style="font-size:12px">保存于 ${fmt(r.updated_at)}</div></div>`}).join("")}
   </details>`).join("");
