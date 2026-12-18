@@ -43,7 +43,23 @@ const WX_GROUP: Record<string, string> = { '晴': '晴天', '多云': '晴天', 
 type Rec = {
   date: string; mind?: string; mood?: string; sleep?: string; exMin?: string; weather?: string; temp?: string;
   activity?: string[]; exercise?: string[]; food?: string[]; meds?: string[]; issues?: string[]; note?: string;
+  myMood?: string; // 记录人（家属）自己当天的心情，选填
 };
+// 记录人心情只分两档，天数才够比：好（开心 / 平静）和不太好（一般 / 低落 / 烦躁 / 焦虑）
+const CARER_GOOD = new Set(['happy', 'calm']);
+const carerFactor = (r: Rec): string[] => (r.myMood && MOOD_ZH[r.myMood] ? [CARER_GOOD.has(r.myMood) ? '记录人心情好' : '记录人心情不太好'] : []);
+function carerSummary(days: Rec[]) {
+  const rec = days.filter((r) => r.myMood && MOOD_ZH[r.myMood]);
+  // 两个人心情同一天都好 / 都不好的比例（只看同一天，分不出谁影响谁）
+  const both = rec.filter((r) => MOOD[r.mood ?? ''] != null);
+  const same = both.filter((r) => (MOOD[r.myMood!] >= 4) === (MOOD[r.mood!] >= 4)).length;
+  return {
+    recordedDays: rec.length,
+    moodAvg: r2(avg(rec.map((r) => MOOD[r.myMood!]))),
+    lowDays: rec.filter((r) => !CARER_GOOD.has(r.myMood!)).length,
+    sameDirectionRate: both.length ? r2(same / both.length) : null,
+  };
+}
 // 今天的小状况（说错词、烦躁放弃……）是结果，不是原因。
 // 只有勾了东西的日子才算"记了"（"今天没有"也算记了）；空着的日子不知道有没有，不计入。
 const NONE = '今天没有';
@@ -119,13 +135,14 @@ function compare(rows: { r: Rec; fs: string[] }[], when: string): Finding[] {
 function findingsFor(days: Rec[], by: Record<string, Rec>): Finding[] {
   const pairs = days.map((r) => ({ r, p: by[prevKey(r.date)] })).filter((x) => x.p);
   return [
-    ...compare(days.map((r) => ({ r, fs: [...prevFactors(r), ...sameDayFactors(r)] })), '当天'),
+    ...compare(days.map((r) => ({ r, fs: [...prevFactors(r), ...sameDayFactors(r), ...carerFactor(r)] })), '当天'),
     ...compare(pairs.map(({ r, p }) => ({ r, fs: prevFactors(p!) })), '前一天'),
   ].sort((a, b) => Math.abs(b.mindDiff) - Math.abs(a.mindDiff));
 }
 const summaryOf = (days: Rec[]) => ({
   days: days.length,
   issues: issueSummary(days),
+  carer: carerSummary(days),
   mindAvg: r2(avg(days.map((r) => MIND[r.mind!]))),
   moodAvg: r2(avg(days.filter((r) => MOOD[r.mood ?? ''] != null).map((r) => MOOD[r.mood!]))),
 });
@@ -150,6 +167,7 @@ function computeStats(recs: Rec[]) {
         date: r.date, mind: MIND_ZH[r.mind!], mood: MOOD_ZH[r.mood ?? ''] ?? null,
         sleep: r.sleep ? SLEEP_ZH[r.sleep] : null, weather: r.weather ?? null, temp: r.temp ?? null,
         issues: issuesRecorded(r) ? issuesOf(r) : null,
+        carerMood: r.myMood ? MOOD_ZH[r.myMood] ?? null : null,
         prevDay: p ? { activity: p.activity ?? [], exercise: p.exercise ?? [], food: p.food ?? [], meds: p.meds ?? [] } : null,
         note: (r.note ?? '').slice(0, 200) || undefined,
       };
@@ -188,6 +206,9 @@ const SYSTEM = `你在帮一位照顾家人的用户看日记。日记每天记�
 findings 里 mindDiff 是"有这个因素"的日子思维分平均比其它日子高多少（正数=更好），withN / withoutN 是各有几天；when=当天 表示同一天做的事、吃的东西、吃的药，以及当天的睡眠、天气、温度（记录是当天晚上写的）；when=前一天 表示前一天做的事、吃的、吃的药，看第二天。
 issues 是"今天的小状况"（比如说错词、重复问同一件事、烦躁放弃），recordedDays 是记了小状况的天数（"今天没有"也算记了），daysWithIssues 是出现过小状况的天数，counts 是每一项出现几天。week.days 里每天的 issues 为 null 表示那天没记，不要当成没有。issueFindings 是"有这个因素的日子里出现小状况的比例"（issueRateWith）和"没有这个因素的日子里的比例"（issueRateWithout）。比例差 ≥ 0.3 且两边都至少 3 天才算值得留意。
 小状况要具体说出是哪一类、几天，和之前比是多了还是少了；如果记了小状况的天数很少，就说"小状况记得还不多"。
+carer 是记录人（家属）自己的心情：recordedDays 记了几天，moodAvg 平均分，lowDays 心情不太好的天数，sameDirectionRate 是两个人同一天心情同好或同不好的比例。findings 里的"记录人心情好 / 记录人心情不太好"表示记录人那天的心情和 TA 的思维、心情一起比。
+说这部分时要注意两点：一是同一天的心情只能说"一起变化"，分不出谁影响谁；二是 TA 的思维和心情是记录人打的分，记录人自己心情差时可能会把 TA 也看得差一些，如果 TA 的"差日子"多半落在记录人心情不好的日子，要温和地提一下这种可能。
+如果本周记录人有 3 天或以上心情不太好，在 week.summary 最后加一句温和的关心（比如"这几天你也辛苦了，记得给自己留点时间"），不说教、不给压力。记录人心情记得少就不提。
 当天的关系只能说"同一天一起出现"，也可能是状态好的日子才去做了这些事，措辞里要体现这一点；前一天的关系更接近"可能有影响"。同一个因素当天和前一天都明显时，可以一起说。
 
 week（本周，最近 7 天；可能为 null）：以总结和比较为主。说这周整体怎么样，和之前一个月（before）比是好了、差了还是差不多（平均分差 0.3 以内算差不多；before 为 null 就说这是刚开始记录的第一周）；点出特别好或特别差的一两天，以及那天前一天做了什么、备注里提到什么。

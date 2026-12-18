@@ -90,6 +90,9 @@
   .need .lab{color:var(--clay)}
   .need .lab::after{content:"请选一个";letter-spacing:1px;font-size:12.5px;color:#fff;background:var(--clay);border-radius:999px;padding:1px 10px;margin-left:auto}
   .need .dots i{opacity:.8}
+  .me{margin:6px -10px 14px;padding:16px 12px 14px;border-radius:20px;background:var(--chip2);box-shadow:inset 0 0 0 1px var(--hair)}
+  .me .lab span{letter-spacing:1px;font-size:12px;color:var(--faint);margin-left:auto}
+  .me .dots button.sel i{box-shadow:0 0 0 3px var(--chip2),0 0 0 4.5px currentColor}
   @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
   /* 日历 / 规律 */
@@ -153,8 +156,8 @@
   .modal .grab{width:40px;height:4px;border-radius:2px;background:var(--hair);margin:0 auto 18px}
   @media(min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:28px}}
   @keyframes fade{from{opacity:0}} @keyframes up{from{transform:translateY(30px);opacity:.6}}
-  .dl{display:grid;grid-template-columns:52px 1fr;gap:12px 10px;margin:18px 0 6px;font-size:16px}
-  .dl dt{font-size:12.5px;letter-spacing:3px;color:var(--faint);padding-top:3px}
+  .dl{display:grid;grid-template-columns:72px 1fr;gap:12px 10px;margin:18px 0 6px;font-size:16px}
+  .dl dt{font-size:12.5px;letter-spacing:1px;color:var(--faint);padding-top:3px}
   .dl dd{margin:0}
   .t{display:inline-block;background:var(--chip);border-radius:999px;padding:1px 11px;margin:0 5px 5px 0;font-size:15px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
@@ -279,7 +282,7 @@ function home(){
 let DRAFT=null;
 function form(day){
   const old=R()[day];
-  const F=old?{activity:[],issues:[],...JSON.parse(JSON.stringify(old))}:{date:day,activity:[],issues:[],exercise:[],exMin:null,food:[],meds:[],weather:null,temp:null,sleep:null,mood:null,mind:null,note:""};
+  const F=old?{activity:[],issues:[],...JSON.parse(JSON.stringify(old))}:{date:day,activity:[],issues:[],exercise:[],exMin:null,food:[],meds:[],weather:null,temp:null,sleep:null,mood:null,mind:null,myMood:null,note:""};
   if(DRAFT&&DRAFT.date===day) Object.assign(F,DRAFT); // 添加选项后重画：带回填到一半的内容
   DRAFT=null;
   const C=custom(), q=s=>$app.querySelector(s);
@@ -313,11 +316,13 @@ function form(day){
       <div class="chips">${chips("meds",PRESET.meds)}${chips("meds",C.meds,1)}${addBtn("meds")}</div>${addRow("meds")}</div>
 
     <div class="sec"><div class="lab">昨晚睡眠</div>${seg("sleep",SLEEP)}</div>
-    <div class="sec" id="s-mood"><div class="lab">心情</div>${dots("mood",MOOD)}</div>
-    <div class="sec" id="s-mind"><div class="lab">思维</div>${dots("mind",MIND)}</div>
+    <div class="sec" id="s-mood"><div class="lab">TA 的心情</div>${dots("mood",MOOD)}</div>
+    <div class="sec" id="s-mind"><div class="lab">TA 的思维</div>${dots("mind",MIND)}</div>
     <div class="sec" id="g-issues"><div class="lab">今天的小状况${manage("issues")}</div>
       <div class="chips"><button class="chip${F.issues.includes(NONE)?" sel":""}" data-g="issues" data-v="${NONE}">${NONE}</button>${chips("issues",PRESET.issues.filter(x=>x!==NONE))}${chips("issues",C.issues,1)}${addBtn("issues")}</div>${addRow("issues")}</div>
     <div class="sec"><div class="lab">随手记</div><textarea class="note" id="note" placeholder="今天……">${esc(F.note)}</textarea></div>
+    <!-- 记录人自己的心情：单独一个浅色框，和上面 TA 的心情分开，免得点错；选填 -->
+    <div class="me"><div class="lab">我自己的心情<span>记录人 · 选填</span></div>${dots("myMood",MOOD)}</div>
   </div>
   <div class="savebar"><button class="primary" id="save">收好这一页</button></div>`;
 
@@ -359,7 +364,7 @@ function form(day){
   // 单选（再点一次取消）
   $app.querySelectorAll("[data-s]").forEach(box=>box.querySelectorAll("button").forEach(o=>o.onclick=()=>{
     const id=box.dataset.s;F[id]=F[id]===o.dataset.k?null:o.dataset.k;
-    if(F[id]) box.closest(".sec").classList.remove("need");
+    const sec=box.closest(".sec"); if(F[id]&&sec) sec.classList.remove("need");
     box.querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x.dataset.k===F[id]))}));
 
   q("#save").onclick=()=>{
@@ -543,8 +548,9 @@ function detail(k){
   const row=(t,v)=>v?`<dt>${t}</dt><dd>${v}</dd>`:"";
   const box=modal(`<h3>${md(k)}</h3><div style="color:var(--soft);font-size:14px">${WEEK[parseKey(k).getDay()]}${r.weather?` · ${esc(r.weather)} ${esc(r.temp||"")}`:""}</div>
     <dl class="dl">
-      ${row("思维",i?`<span class="dot" style="background:${i.c}"></span>${i.t}`:"")}
-      ${row("心情",m?`<span class="dot" style="background:${m.c}"></span>${m.t}`:"")}
+      ${row("TA 思维",i?`<span class="dot" style="background:${i.c}"></span>${i.t}`:"")}
+      ${row("TA 心情",m?`<span class="dot" style="background:${m.c}"></span>${m.t}`:"")}
+      ${(()=>{const me=MOOD.find(x=>x.k===r.myMood);return me?`<dt>我的心情</dt><dd><span class="dot" style="background:${me.c}"></span>${me.t}</dd>`:""})()}
       ${row("睡眠",sl?sl.t:"")}
       ${row("活动",tags(r.activity))}
       ${row("运动",tags(r.exercise)+(ex?`<span style="color:var(--soft);font-size:14px">${ex.t}</span>`:""))}
@@ -627,7 +633,7 @@ function seedPreview(){
   const recs={}, n=new Date(), ex=["散步","太极拳","八段锦"], foods=[["三文鱼","绿叶菜"],["鸡蛋","蓝莓"],["坚果","绿茶"],["豆腐","西兰花"]];
   for(let i=300;i>=1;i--){ if(i>18&&i%3!==0) continue;const d=new Date(n);d.setDate(d.getDate()-i);const k=dkey(d),card=i%2===0,good=i%3!==0;
     recs[k]={date:k,weather:["晴","多云","阴","小雨"][i%4],temp:`${2+i%5}~${9+i%4}°C`,activity:card?["打牌"]:i%5===0?["背诗"]:[],exercise:i%3?[ex[i%3]]:[],exMin:i%3?"30-60":null,
-      issues:i%3===0?["说错词 / 想不起词"].concat(i%2?[]:["烦躁 / 放弃"]):i%4===1?["今天没有"]:[],food:foods[i%4],meds:["银杏叶"].concat(i%2?["姜黄素"]:[]),sleep:good?"good":i%2?"so":"bad",mood:good?(card?"happy":"calm"):"so",
+      issues:i%3===0?["说错词 / 想不起词"].concat(i%2?[]:["烦躁 / 放弃"]):i%4===1?["今天没有"]:[],food:foods[i%4],meds:["银杏叶"].concat(i%2?["姜黄素"]:[]),myMood:good?"calm":"so",sleep:good?"good":i%2?"so":"bad",mood:good?(card?"happy":"calm"):"so",
       mind:(i%2===1&&good)?"sharp":good?"normal":i%4===0?"slow":"bitslow",note:i===3?"下午找眼镜找了很久，后来在冰箱上面。晚饭后一起散步，心情不错。":"",updated:d.getTime()}}
   // 早一些的日子加一点起伏（冬天偏慢），让"1 年"视图看得出周期
   for(const [k,r] of Object.entries(recs)){const dd=(Date.now()-parseKey(k))/864e5; if(dd>18){const w=Math.sin(dd/365*2*Math.PI*2);
